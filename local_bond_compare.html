@@ -1,0 +1,387 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>地方政府债 — 收益率变化对比分析</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script src="data.js"></script>
+<style>
+
+* {margin:0; padding:0; box-sizing:border-box}
+body {font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Noto Sans SC",sans-serif; background:#f1f5f9; color:#1e293b; padding:20px}
+.wrap {max-width:1400px; margin:0 auto}
+h1 {font-size:22px; font-weight:700; color:#0f172a; margin-bottom:2px}
+.sub {font-size:12px; color:#64748b; margin-bottom:14px}
+.nav {display:flex; gap:6px; margin-bottom:18px; border-bottom:2px solid #e2e8f0; padding-bottom:10px}
+.nav a {padding:7px 16px; border-radius:6px 6px 0 0; font-size:13px; font-weight:500; color:#64748b; text-decoration:none; transition:all .15s}
+.nav a:hover {background:#e2e8f0; color:#0f172a}
+.nav a.active {background:#2563eb; color:#fff}
+.section {background:#fff; border-radius:10px; padding:18px 20px; margin-bottom:20px; box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.section-title {font-size:15px; font-weight:700; color:#1e293b; margin-bottom:12px; padding-bottom:8px; border-bottom:1px solid #f1f5f9}
+.grid {display:grid; grid-template-columns:repeat(2,1fr); gap:16px}
+@media(max-width:960px){.grid{grid-template-columns:1fr}}
+.card {background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:12px}
+.card-title {font-size:12px; font-weight:600; color:#475569; margin-bottom:8px}
+.card-canvas {height:260px}
+.legend {display:flex; flex-wrap:wrap; gap:10px; margin-top:8px; font-size:11px; color:#64748b}
+.l-item {display:flex; align-items:center; gap:4px; cursor:pointer; padding:2px 6px; border-radius:4px; transition:all .15s}
+.l-item:hover {background:#f1f5f9}
+.l-item.hidden {opacity:0.35}
+.l-dot {width:10px; height:3px; border-radius:2px}
+.l-dot.dash {height:0; border-top:2px dashed #666}
+.date-bar {display:flex; align-items:center; gap:10px; margin-bottom:14px; flex-wrap:wrap}
+.date-label {font-size:13px; color:#475569; font-weight:500}
+.date-input {padding:5px 10px; border:1px solid #cbd5e1; border-radius:6px; font-size:13px; color:#1e293b; background:#fff}
+.date-input:focus {outline:none; border-color:#2563eb; box-shadow:0 0 0 2px rgba(37,99,235,.18)}
+.date-updated {font-size:11px; color:#94a3b8; margin-left:4px}
+.date-arrow {font-size:15px; color:#94a3b8; font-weight:700}
+
+/* Heatmap styles */
+.heatmap-outer {width:100%; overflow-x:auto; border:1px solid #e2e8f0; border-radius:8px; background:#fff}
+.heatmap-table {border-collapse:separate; border-spacing:0; width:100%; min-width:1100px; font-size:11px}
+.heatmap-table th,.heatmap-table td {padding:4px 5px; text-align:center; border:1px solid #e2e8f0}
+.heatmap-table thead th {background:#f1f5f9; font-weight:600; font-size:10px; color:#475569}
+.heatmap-table th.row-header {min-width:48px; text-align:right; font-weight:700; color:#64748b; font-size:12px; padding:3px 6px; background:#f8fafc}
+.heatmap-table thead th.period-header {font-size:12px; color:#1e293b; letter-spacing:0.5px; padding:5px 4px}
+.heatmap-table thead th.col-header {font-size:10px; padding:5px 3px; line-height:1.3; min-width:62px}
+.heatmap-table td {min-width:62px; font-variant-numeric:tabular-nums; font-size:11px; padding:3px 4px; transition:all 0.15s}
+.heatmap-table td:hover {outline:2px solid #2563eb; outline-offset:-2px; z-index:2; position:relative}
+.heatmap-table .zero-cell {color:#94a3b8}
+.heatmap-table .sep-region {border-right:2px solid #cbd5e1 !important}
+.heatmap-table .sep-period {border-right:3px solid #64748b !important}
+.heatmap-table tr.mat-int-row {background:rgba(241,245,249,0.6)}
+.heatmap-table tr.mat-int-row th.row-header {font-weight:800; color:#334155; font-size:13px}
+.heatmap-table thead th.bg-yx {background:#eff6ff}
+.heatmap-table thead th.bg-ex {background:#fff7ed}
+.heatmap-table thead th.bg-sx {background:#ecfdf5}
+.heatmap-legend {display:flex; align-items:center; justify-content:center; gap:10px; margin-top:14px; font-size:12px; color:#64748b}
+.heatmap-gradient {width:200px; height:16px; border-radius:4px; border:1px solid #e2e8f0; background:linear-gradient(to right,#16a34a 0%,#dcfce7 40%,#fff 50%,#fef2f2 60%,#dc2626 100%)}
+.hm-value {font-weight:700; font-variant-numeric:tabular-nums}
+.hm-pct {font-size:9px; font-weight:600; opacity:0.82; font-variant-numeric:tabular-nums; letter-spacing:0.3px}
+.pct-bar {display:flex; align-items:center; gap:10px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:8px 14px; margin-bottom:10px; flex-wrap:wrap}
+.pct-bar label {font-size:11px; color:#64748b; white-space:nowrap}
+.pct-bar input[type=date] {font-size:11px; border:1px solid #cbd5e1; border-radius:5px; padding:3px 7px; color:#1e293b; background:#fff}
+.pct-bar span#pctInfo {font-size:11px; color:#94a3b8; margin-left:4px}
+.pct-legend {display:flex; gap:14px; align-items:center; font-size:10px; color:#64748b; margin-left:auto}
+.pct-legend-item {display:flex; align-items:center; gap:4px}
+.pct-swatch {width:14px; height:14px; border-radius:3px; border:1px solid rgba(0,0,0,.1)}
+
+/* Custom spread analysis */
+.cust-section {background:#fff; border-radius:10px; padding:20px 24px; margin-bottom:20px; box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.cust-title {font-size:15px; font-weight:700; color:#1e293b; margin-bottom:6px; padding-bottom:8px; border-bottom:1px solid #f1f5f9}
+.cust-sub {font-size:11px; color:#94a3b8; margin-bottom:16px}
+.cust-controls {display:flex; flex-wrap:wrap; gap:12px; align-items:flex-end; margin-bottom:16px}
+.cust-group {display:flex; flex-direction:column; gap:3px}
+.cust-group label {font-size:11px; color:#64748b; font-weight:500; white-space:nowrap}
+.cust-select, .cust-input {padding:6px 10px; border:1px solid #cbd5e1; border-radius:6px; font-size:12px; color:#1e293b; background:#fff; min-width:120px}
+.cust-select:focus, .cust-input:focus {outline:none; border-color:#2563eb; box-shadow:0 0 0 2px rgba(37,99,235,.15)}
+.cust-btn {padding:7px 20px; background:#2563eb; color:#fff; border:none; border-radius:6px; font-size:12px; font-weight:600; cursor:pointer; transition:all .15s; white-space:nowrap}
+.cust-btn:hover {background:#1d4ed8; transform:translateY(-1px)}
+.cust-chart-wrap {height:320px; margin:12px 0 20px}
+.cust-stats {display:flex; flex-wrap:wrap; gap:10px}
+.cust-stat {flex:1; min-width:100px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:10px 14px; text-align:center}
+.cust-stat-val {font-size:18px; font-weight:700; color:#1e293b; font-variant-numeric:tabular-nums}
+.cust-stat-val.red {color:#dc2626}
+.cust-stat-val.green {color:#059669}
+.cust-stat-label {font-size:11px; color:#64748b; margin-top:2px}
+.cust-stat-date {font-size:10px; color:#94a3b8}
+.cust-vs {font-size:16px; color:#94a3b8; font-weight:700; align-self:center; margin:0 2px; padding-bottom:14px}
+
+/* Daily analysis page */
+.db-group {display:flex; flex-direction:column; gap:2px}
+.db-group label {font-size:11px; color:#64748b; font-weight:500}
+.db-input {padding:5px 8px; border:1px solid #cbd5e1; border-radius:5px; font-size:12px; color:#1e293b; background:#fff}
+.db-input:focus {outline:none; border-color:#2563eb}
+.da-table-wrap {width:100%; overflow-x:auto; border:1px solid #e2e8f0; border-radius:8px; background:#fff; margin-bottom:12px}
+.da-table {border-collapse:separate; border-spacing:0; width:100%; min-width:1400px; font-size:11px}
+.da-table th,.da-table td {padding:3px 4px; text-align:center; border:1px solid #e2e8f0}
+.da-table thead th {background:#f1f5f9; font-weight:600; font-size:10px; color:#475569; padding:6px 3px}
+.da-mat {font-weight:700; color:#64748b; font-size:12px; padding:3px 6px!important; background:#f8fafc; min-width:40px}
+.da-pos {color:#dc2626; font-weight:600; font-size:10px}
+.da-neg {color:#059669; font-weight:600; font-size:10px}
+.da-legend {display:flex; gap:16px; align-items:center; font-size:10px; color:#64748b; margin-bottom:16px; flex-wrap:wrap}
+.da-legend-item {display:flex; align-items:center; gap:4px}
+.da-swatch {width:14px; height:14px; border-radius:3px; border:1px solid rgba(0,0,0,.1); display:inline-block}
+.da-pct-pos {color:#dc2626; font-weight:600; font-size:10px}
+.da-pct-neg {color:#059669; font-weight:600; font-size:10px}
+.da-value-section {background:#fff; border-radius:10px; padding:18px 20px; margin-bottom:20px; box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.da-value-title {font-size:15px; font-weight:700; color:#1e293b; margin-bottom:12px; padding-bottom:8px; border-bottom:1px solid #f1f5f9}
+
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>地方政府债 — 收益率变化对比分析</h1>
+<div class="sub">数据来源：银行间债券市场&nbsp;|&nbsp; 步长：0.2年(1-10Y) / 0.5年(10-20Y)&nbsp;|&nbsp; 分地区：一线(F)/二线(S)/三线(T)</div>
+<div class="date-bar">
+  <span class="date-label">基准日 A：</span>
+  <input type="date" id="dateA" class="date-input" value="2026-06-04" min="2024-09-10" max="2026-06-05">
+  <span class="date-arrow">→</span>
+  <span class="date-label">对比日 B：</span>
+  <input type="date" id="dateB" class="date-input" value="2026-06-05" min="2024-09-10" max="2026-06-05">
+  <span class="date-updated" id="dateUpdated"></span>
+</div>
+<div class="nav"><a class="" href="local_bond_yield.html">收益率曲线</a><a class="active" href="local_bond_compare.html">变化对比</a><a class="" href="local_bond_spread_tsy.html">国债利差</a><a class="" href="local_bond_spread.html">期限利差</a><a class="" href="local_bond_ride.html">骑乘收益</a></div>
+<div class="section">
+  <div class="section-title">收益率变化热力图 <span style="font-weight:400;font-size:12px;color:#94a3b8;margin-left:8px" id="maxAbs">单位: BP</span></div>
+  <div class="heatmap-outer">
+    <table class="heatmap-table">
+      <thead><tr><th class="row-header" rowspan="3">期限(年)</th><th class="period-header" colspan="1">国债</th><th class="period-header sep-period" colspan="6">免税</th><th class="period-header" colspan="6">新税</th></tr><tr><th></th><th class="period-header bg-yx" colspan="2">F</th><th class="period-header bg-ex" colspan="2">S</th><th class="period-header bg-sx sep-period" colspan="2">T</th><th class="period-header bg-yx" colspan="2">F</th><th class="period-header bg-ex" colspan="2">S</th><th class="period-header bg-sx" colspan="2">T</th></tr><tr><th class="col-header">国债</th><th class="col-header bg-yx">F01</th><th class="col-header bg-yx sep-region">F02</th><th class="col-header bg-ex">S01</th><th class="col-header bg-ex sep-region">S02</th><th class="col-header bg-sx">T01</th><th class="col-header bg-sx sep-period">T02</th><th class="col-header bg-yx">NF01</th><th class="col-header bg-yx sep-region">NF02</th><th class="col-header bg-ex">NS01</th><th class="col-header bg-ex sep-region">NS02</th><th class="col-header bg-sx">NT01</th><th class="col-header bg-sx">NT02</th></tr></thead>
+      <tbody><tr class="mat-int-row"><th class="row-header">1</th><td class="row-cell" id="tcell_0">-</td><td class="row-cell" id="cell_0_0">-</td><td class="row-cell sep-region" id="cell_0_1">-</td><td class="row-cell" id="cell_0_2">-</td><td class="row-cell sep-region" id="cell_0_3">-</td><td class="row-cell" id="cell_0_4">-</td><td class="row-cell sep-period" id="cell_0_5">-</td><td class="row-cell" id="cell_0_6">-</td><td class="row-cell sep-region" id="cell_0_7">-</td><td class="row-cell" id="cell_0_8">-</td><td class="row-cell sep-region" id="cell_0_9">-</td><td class="row-cell" id="cell_0_10">-</td><td class="row-cell" id="cell_0_11">-</td></tr>
+<tr><th class="row-header">1.2</th><td class="row-cell" id="tcell_1">-</td><td class="row-cell" id="cell_1_0">-</td><td class="row-cell sep-region" id="cell_1_1">-</td><td class="row-cell" id="cell_1_2">-</td><td class="row-cell sep-region" id="cell_1_3">-</td><td class="row-cell" id="cell_1_4">-</td><td class="row-cell sep-period" id="cell_1_5">-</td><td class="row-cell" id="cell_1_6">-</td><td class="row-cell sep-region" id="cell_1_7">-</td><td class="row-cell" id="cell_1_8">-</td><td class="row-cell sep-region" id="cell_1_9">-</td><td class="row-cell" id="cell_1_10">-</td><td class="row-cell" id="cell_1_11">-</td></tr>
+<tr><th class="row-header">1.4</th><td class="row-cell" id="tcell_2">-</td><td class="row-cell" id="cell_2_0">-</td><td class="row-cell sep-region" id="cell_2_1">-</td><td class="row-cell" id="cell_2_2">-</td><td class="row-cell sep-region" id="cell_2_3">-</td><td class="row-cell" id="cell_2_4">-</td><td class="row-cell sep-period" id="cell_2_5">-</td><td class="row-cell" id="cell_2_6">-</td><td class="row-cell sep-region" id="cell_2_7">-</td><td class="row-cell" id="cell_2_8">-</td><td class="row-cell sep-region" id="cell_2_9">-</td><td class="row-cell" id="cell_2_10">-</td><td class="row-cell" id="cell_2_11">-</td></tr>
+<tr><th class="row-header">1.6</th><td class="row-cell" id="tcell_3">-</td><td class="row-cell" id="cell_3_0">-</td><td class="row-cell sep-region" id="cell_3_1">-</td><td class="row-cell" id="cell_3_2">-</td><td class="row-cell sep-region" id="cell_3_3">-</td><td class="row-cell" id="cell_3_4">-</td><td class="row-cell sep-period" id="cell_3_5">-</td><td class="row-cell" id="cell_3_6">-</td><td class="row-cell sep-region" id="cell_3_7">-</td><td class="row-cell" id="cell_3_8">-</td><td class="row-cell sep-region" id="cell_3_9">-</td><td class="row-cell" id="cell_3_10">-</td><td class="row-cell" id="cell_3_11">-</td></tr>
+<tr><th class="row-header">1.8</th><td class="row-cell" id="tcell_4">-</td><td class="row-cell" id="cell_4_0">-</td><td class="row-cell sep-region" id="cell_4_1">-</td><td class="row-cell" id="cell_4_2">-</td><td class="row-cell sep-region" id="cell_4_3">-</td><td class="row-cell" id="cell_4_4">-</td><td class="row-cell sep-period" id="cell_4_5">-</td><td class="row-cell" id="cell_4_6">-</td><td class="row-cell sep-region" id="cell_4_7">-</td><td class="row-cell" id="cell_4_8">-</td><td class="row-cell sep-region" id="cell_4_9">-</td><td class="row-cell" id="cell_4_10">-</td><td class="row-cell" id="cell_4_11">-</td></tr>
+<tr class="mat-int-row"><th class="row-header">2</th><td class="row-cell" id="tcell_5">-</td><td class="row-cell" id="cell_5_0">-</td><td class="row-cell sep-region" id="cell_5_1">-</td><td class="row-cell" id="cell_5_2">-</td><td class="row-cell sep-region" id="cell_5_3">-</td><td class="row-cell" id="cell_5_4">-</td><td class="row-cell sep-period" id="cell_5_5">-</td><td class="row-cell" id="cell_5_6">-</td><td class="row-cell sep-region" id="cell_5_7">-</td><td class="row-cell" id="cell_5_8">-</td><td class="row-cell sep-region" id="cell_5_9">-</td><td class="row-cell" id="cell_5_10">-</td><td class="row-cell" id="cell_5_11">-</td></tr>
+<tr><th class="row-header">2.2</th><td class="row-cell" id="tcell_6">-</td><td class="row-cell" id="cell_6_0">-</td><td class="row-cell sep-region" id="cell_6_1">-</td><td class="row-cell" id="cell_6_2">-</td><td class="row-cell sep-region" id="cell_6_3">-</td><td class="row-cell" id="cell_6_4">-</td><td class="row-cell sep-period" id="cell_6_5">-</td><td class="row-cell" id="cell_6_6">-</td><td class="row-cell sep-region" id="cell_6_7">-</td><td class="row-cell" id="cell_6_8">-</td><td class="row-cell sep-region" id="cell_6_9">-</td><td class="row-cell" id="cell_6_10">-</td><td class="row-cell" id="cell_6_11">-</td></tr>
+<tr><th class="row-header">2.4</th><td class="row-cell" id="tcell_7">-</td><td class="row-cell" id="cell_7_0">-</td><td class="row-cell sep-region" id="cell_7_1">-</td><td class="row-cell" id="cell_7_2">-</td><td class="row-cell sep-region" id="cell_7_3">-</td><td class="row-cell" id="cell_7_4">-</td><td class="row-cell sep-period" id="cell_7_5">-</td><td class="row-cell" id="cell_7_6">-</td><td class="row-cell sep-region" id="cell_7_7">-</td><td class="row-cell" id="cell_7_8">-</td><td class="row-cell sep-region" id="cell_7_9">-</td><td class="row-cell" id="cell_7_10">-</td><td class="row-cell" id="cell_7_11">-</td></tr>
+<tr><th class="row-header">2.6</th><td class="row-cell" id="tcell_8">-</td><td class="row-cell" id="cell_8_0">-</td><td class="row-cell sep-region" id="cell_8_1">-</td><td class="row-cell" id="cell_8_2">-</td><td class="row-cell sep-region" id="cell_8_3">-</td><td class="row-cell" id="cell_8_4">-</td><td class="row-cell sep-period" id="cell_8_5">-</td><td class="row-cell" id="cell_8_6">-</td><td class="row-cell sep-region" id="cell_8_7">-</td><td class="row-cell" id="cell_8_8">-</td><td class="row-cell sep-region" id="cell_8_9">-</td><td class="row-cell" id="cell_8_10">-</td><td class="row-cell" id="cell_8_11">-</td></tr>
+<tr><th class="row-header">2.8</th><td class="row-cell" id="tcell_9">-</td><td class="row-cell" id="cell_9_0">-</td><td class="row-cell sep-region" id="cell_9_1">-</td><td class="row-cell" id="cell_9_2">-</td><td class="row-cell sep-region" id="cell_9_3">-</td><td class="row-cell" id="cell_9_4">-</td><td class="row-cell sep-period" id="cell_9_5">-</td><td class="row-cell" id="cell_9_6">-</td><td class="row-cell sep-region" id="cell_9_7">-</td><td class="row-cell" id="cell_9_8">-</td><td class="row-cell sep-region" id="cell_9_9">-</td><td class="row-cell" id="cell_9_10">-</td><td class="row-cell" id="cell_9_11">-</td></tr>
+<tr class="mat-int-row"><th class="row-header">3</th><td class="row-cell" id="tcell_10">-</td><td class="row-cell" id="cell_10_0">-</td><td class="row-cell sep-region" id="cell_10_1">-</td><td class="row-cell" id="cell_10_2">-</td><td class="row-cell sep-region" id="cell_10_3">-</td><td class="row-cell" id="cell_10_4">-</td><td class="row-cell sep-period" id="cell_10_5">-</td><td class="row-cell" id="cell_10_6">-</td><td class="row-cell sep-region" id="cell_10_7">-</td><td class="row-cell" id="cell_10_8">-</td><td class="row-cell sep-region" id="cell_10_9">-</td><td class="row-cell" id="cell_10_10">-</td><td class="row-cell" id="cell_10_11">-</td></tr>
+<tr><th class="row-header">3.2</th><td class="row-cell" id="tcell_11">-</td><td class="row-cell" id="cell_11_0">-</td><td class="row-cell sep-region" id="cell_11_1">-</td><td class="row-cell" id="cell_11_2">-</td><td class="row-cell sep-region" id="cell_11_3">-</td><td class="row-cell" id="cell_11_4">-</td><td class="row-cell sep-period" id="cell_11_5">-</td><td class="row-cell" id="cell_11_6">-</td><td class="row-cell sep-region" id="cell_11_7">-</td><td class="row-cell" id="cell_11_8">-</td><td class="row-cell sep-region" id="cell_11_9">-</td><td class="row-cell" id="cell_11_10">-</td><td class="row-cell" id="cell_11_11">-</td></tr>
+<tr><th class="row-header">3.4</th><td class="row-cell" id="tcell_12">-</td><td class="row-cell" id="cell_12_0">-</td><td class="row-cell sep-region" id="cell_12_1">-</td><td class="row-cell" id="cell_12_2">-</td><td class="row-cell sep-region" id="cell_12_3">-</td><td class="row-cell" id="cell_12_4">-</td><td class="row-cell sep-period" id="cell_12_5">-</td><td class="row-cell" id="cell_12_6">-</td><td class="row-cell sep-region" id="cell_12_7">-</td><td class="row-cell" id="cell_12_8">-</td><td class="row-cell sep-region" id="cell_12_9">-</td><td class="row-cell" id="cell_12_10">-</td><td class="row-cell" id="cell_12_11">-</td></tr>
+<tr><th class="row-header">3.6</th><td class="row-cell" id="tcell_13">-</td><td class="row-cell" id="cell_13_0">-</td><td class="row-cell sep-region" id="cell_13_1">-</td><td class="row-cell" id="cell_13_2">-</td><td class="row-cell sep-region" id="cell_13_3">-</td><td class="row-cell" id="cell_13_4">-</td><td class="row-cell sep-period" id="cell_13_5">-</td><td class="row-cell" id="cell_13_6">-</td><td class="row-cell sep-region" id="cell_13_7">-</td><td class="row-cell" id="cell_13_8">-</td><td class="row-cell sep-region" id="cell_13_9">-</td><td class="row-cell" id="cell_13_10">-</td><td class="row-cell" id="cell_13_11">-</td></tr>
+<tr><th class="row-header">3.8</th><td class="row-cell" id="tcell_14">-</td><td class="row-cell" id="cell_14_0">-</td><td class="row-cell sep-region" id="cell_14_1">-</td><td class="row-cell" id="cell_14_2">-</td><td class="row-cell sep-region" id="cell_14_3">-</td><td class="row-cell" id="cell_14_4">-</td><td class="row-cell sep-period" id="cell_14_5">-</td><td class="row-cell" id="cell_14_6">-</td><td class="row-cell sep-region" id="cell_14_7">-</td><td class="row-cell" id="cell_14_8">-</td><td class="row-cell sep-region" id="cell_14_9">-</td><td class="row-cell" id="cell_14_10">-</td><td class="row-cell" id="cell_14_11">-</td></tr>
+<tr class="mat-int-row"><th class="row-header">4</th><td class="row-cell" id="tcell_15">-</td><td class="row-cell" id="cell_15_0">-</td><td class="row-cell sep-region" id="cell_15_1">-</td><td class="row-cell" id="cell_15_2">-</td><td class="row-cell sep-region" id="cell_15_3">-</td><td class="row-cell" id="cell_15_4">-</td><td class="row-cell sep-period" id="cell_15_5">-</td><td class="row-cell" id="cell_15_6">-</td><td class="row-cell sep-region" id="cell_15_7">-</td><td class="row-cell" id="cell_15_8">-</td><td class="row-cell sep-region" id="cell_15_9">-</td><td class="row-cell" id="cell_15_10">-</td><td class="row-cell" id="cell_15_11">-</td></tr>
+<tr><th class="row-header">4.2</th><td class="row-cell" id="tcell_16">-</td><td class="row-cell" id="cell_16_0">-</td><td class="row-cell sep-region" id="cell_16_1">-</td><td class="row-cell" id="cell_16_2">-</td><td class="row-cell sep-region" id="cell_16_3">-</td><td class="row-cell" id="cell_16_4">-</td><td class="row-cell sep-period" id="cell_16_5">-</td><td class="row-cell" id="cell_16_6">-</td><td class="row-cell sep-region" id="cell_16_7">-</td><td class="row-cell" id="cell_16_8">-</td><td class="row-cell sep-region" id="cell_16_9">-</td><td class="row-cell" id="cell_16_10">-</td><td class="row-cell" id="cell_16_11">-</td></tr>
+<tr><th class="row-header">4.4</th><td class="row-cell" id="tcell_17">-</td><td class="row-cell" id="cell_17_0">-</td><td class="row-cell sep-region" id="cell_17_1">-</td><td class="row-cell" id="cell_17_2">-</td><td class="row-cell sep-region" id="cell_17_3">-</td><td class="row-cell" id="cell_17_4">-</td><td class="row-cell sep-period" id="cell_17_5">-</td><td class="row-cell" id="cell_17_6">-</td><td class="row-cell sep-region" id="cell_17_7">-</td><td class="row-cell" id="cell_17_8">-</td><td class="row-cell sep-region" id="cell_17_9">-</td><td class="row-cell" id="cell_17_10">-</td><td class="row-cell" id="cell_17_11">-</td></tr>
+<tr><th class="row-header">4.6</th><td class="row-cell" id="tcell_18">-</td><td class="row-cell" id="cell_18_0">-</td><td class="row-cell sep-region" id="cell_18_1">-</td><td class="row-cell" id="cell_18_2">-</td><td class="row-cell sep-region" id="cell_18_3">-</td><td class="row-cell" id="cell_18_4">-</td><td class="row-cell sep-period" id="cell_18_5">-</td><td class="row-cell" id="cell_18_6">-</td><td class="row-cell sep-region" id="cell_18_7">-</td><td class="row-cell" id="cell_18_8">-</td><td class="row-cell sep-region" id="cell_18_9">-</td><td class="row-cell" id="cell_18_10">-</td><td class="row-cell" id="cell_18_11">-</td></tr>
+<tr><th class="row-header">4.8</th><td class="row-cell" id="tcell_19">-</td><td class="row-cell" id="cell_19_0">-</td><td class="row-cell sep-region" id="cell_19_1">-</td><td class="row-cell" id="cell_19_2">-</td><td class="row-cell sep-region" id="cell_19_3">-</td><td class="row-cell" id="cell_19_4">-</td><td class="row-cell sep-period" id="cell_19_5">-</td><td class="row-cell" id="cell_19_6">-</td><td class="row-cell sep-region" id="cell_19_7">-</td><td class="row-cell" id="cell_19_8">-</td><td class="row-cell sep-region" id="cell_19_9">-</td><td class="row-cell" id="cell_19_10">-</td><td class="row-cell" id="cell_19_11">-</td></tr>
+<tr class="mat-int-row"><th class="row-header">5</th><td class="row-cell" id="tcell_20">-</td><td class="row-cell" id="cell_20_0">-</td><td class="row-cell sep-region" id="cell_20_1">-</td><td class="row-cell" id="cell_20_2">-</td><td class="row-cell sep-region" id="cell_20_3">-</td><td class="row-cell" id="cell_20_4">-</td><td class="row-cell sep-period" id="cell_20_5">-</td><td class="row-cell" id="cell_20_6">-</td><td class="row-cell sep-region" id="cell_20_7">-</td><td class="row-cell" id="cell_20_8">-</td><td class="row-cell sep-region" id="cell_20_9">-</td><td class="row-cell" id="cell_20_10">-</td><td class="row-cell" id="cell_20_11">-</td></tr>
+<tr><th class="row-header">5.2</th><td class="row-cell" id="tcell_21">-</td><td class="row-cell" id="cell_21_0">-</td><td class="row-cell sep-region" id="cell_21_1">-</td><td class="row-cell" id="cell_21_2">-</td><td class="row-cell sep-region" id="cell_21_3">-</td><td class="row-cell" id="cell_21_4">-</td><td class="row-cell sep-period" id="cell_21_5">-</td><td class="row-cell" id="cell_21_6">-</td><td class="row-cell sep-region" id="cell_21_7">-</td><td class="row-cell" id="cell_21_8">-</td><td class="row-cell sep-region" id="cell_21_9">-</td><td class="row-cell" id="cell_21_10">-</td><td class="row-cell" id="cell_21_11">-</td></tr>
+<tr><th class="row-header">5.4</th><td class="row-cell" id="tcell_22">-</td><td class="row-cell" id="cell_22_0">-</td><td class="row-cell sep-region" id="cell_22_1">-</td><td class="row-cell" id="cell_22_2">-</td><td class="row-cell sep-region" id="cell_22_3">-</td><td class="row-cell" id="cell_22_4">-</td><td class="row-cell sep-period" id="cell_22_5">-</td><td class="row-cell" id="cell_22_6">-</td><td class="row-cell sep-region" id="cell_22_7">-</td><td class="row-cell" id="cell_22_8">-</td><td class="row-cell sep-region" id="cell_22_9">-</td><td class="row-cell" id="cell_22_10">-</td><td class="row-cell" id="cell_22_11">-</td></tr>
+<tr><th class="row-header">5.6</th><td class="row-cell" id="tcell_23">-</td><td class="row-cell" id="cell_23_0">-</td><td class="row-cell sep-region" id="cell_23_1">-</td><td class="row-cell" id="cell_23_2">-</td><td class="row-cell sep-region" id="cell_23_3">-</td><td class="row-cell" id="cell_23_4">-</td><td class="row-cell sep-period" id="cell_23_5">-</td><td class="row-cell" id="cell_23_6">-</td><td class="row-cell sep-region" id="cell_23_7">-</td><td class="row-cell" id="cell_23_8">-</td><td class="row-cell sep-region" id="cell_23_9">-</td><td class="row-cell" id="cell_23_10">-</td><td class="row-cell" id="cell_23_11">-</td></tr>
+<tr><th class="row-header">5.8</th><td class="row-cell" id="tcell_24">-</td><td class="row-cell" id="cell_24_0">-</td><td class="row-cell sep-region" id="cell_24_1">-</td><td class="row-cell" id="cell_24_2">-</td><td class="row-cell sep-region" id="cell_24_3">-</td><td class="row-cell" id="cell_24_4">-</td><td class="row-cell sep-period" id="cell_24_5">-</td><td class="row-cell" id="cell_24_6">-</td><td class="row-cell sep-region" id="cell_24_7">-</td><td class="row-cell" id="cell_24_8">-</td><td class="row-cell sep-region" id="cell_24_9">-</td><td class="row-cell" id="cell_24_10">-</td><td class="row-cell" id="cell_24_11">-</td></tr>
+<tr class="mat-int-row"><th class="row-header">6</th><td class="row-cell" id="tcell_25">-</td><td class="row-cell" id="cell_25_0">-</td><td class="row-cell sep-region" id="cell_25_1">-</td><td class="row-cell" id="cell_25_2">-</td><td class="row-cell sep-region" id="cell_25_3">-</td><td class="row-cell" id="cell_25_4">-</td><td class="row-cell sep-period" id="cell_25_5">-</td><td class="row-cell" id="cell_25_6">-</td><td class="row-cell sep-region" id="cell_25_7">-</td><td class="row-cell" id="cell_25_8">-</td><td class="row-cell sep-region" id="cell_25_9">-</td><td class="row-cell" id="cell_25_10">-</td><td class="row-cell" id="cell_25_11">-</td></tr>
+<tr><th class="row-header">6.2</th><td class="row-cell" id="tcell_26">-</td><td class="row-cell" id="cell_26_0">-</td><td class="row-cell sep-region" id="cell_26_1">-</td><td class="row-cell" id="cell_26_2">-</td><td class="row-cell sep-region" id="cell_26_3">-</td><td class="row-cell" id="cell_26_4">-</td><td class="row-cell sep-period" id="cell_26_5">-</td><td class="row-cell" id="cell_26_6">-</td><td class="row-cell sep-region" id="cell_26_7">-</td><td class="row-cell" id="cell_26_8">-</td><td class="row-cell sep-region" id="cell_26_9">-</td><td class="row-cell" id="cell_26_10">-</td><td class="row-cell" id="cell_26_11">-</td></tr>
+<tr><th class="row-header">6.4</th><td class="row-cell" id="tcell_27">-</td><td class="row-cell" id="cell_27_0">-</td><td class="row-cell sep-region" id="cell_27_1">-</td><td class="row-cell" id="cell_27_2">-</td><td class="row-cell sep-region" id="cell_27_3">-</td><td class="row-cell" id="cell_27_4">-</td><td class="row-cell sep-period" id="cell_27_5">-</td><td class="row-cell" id="cell_27_6">-</td><td class="row-cell sep-region" id="cell_27_7">-</td><td class="row-cell" id="cell_27_8">-</td><td class="row-cell sep-region" id="cell_27_9">-</td><td class="row-cell" id="cell_27_10">-</td><td class="row-cell" id="cell_27_11">-</td></tr>
+<tr><th class="row-header">6.6</th><td class="row-cell" id="tcell_28">-</td><td class="row-cell" id="cell_28_0">-</td><td class="row-cell sep-region" id="cell_28_1">-</td><td class="row-cell" id="cell_28_2">-</td><td class="row-cell sep-region" id="cell_28_3">-</td><td class="row-cell" id="cell_28_4">-</td><td class="row-cell sep-period" id="cell_28_5">-</td><td class="row-cell" id="cell_28_6">-</td><td class="row-cell sep-region" id="cell_28_7">-</td><td class="row-cell" id="cell_28_8">-</td><td class="row-cell sep-region" id="cell_28_9">-</td><td class="row-cell" id="cell_28_10">-</td><td class="row-cell" id="cell_28_11">-</td></tr>
+<tr><th class="row-header">6.8</th><td class="row-cell" id="tcell_29">-</td><td class="row-cell" id="cell_29_0">-</td><td class="row-cell sep-region" id="cell_29_1">-</td><td class="row-cell" id="cell_29_2">-</td><td class="row-cell sep-region" id="cell_29_3">-</td><td class="row-cell" id="cell_29_4">-</td><td class="row-cell sep-period" id="cell_29_5">-</td><td class="row-cell" id="cell_29_6">-</td><td class="row-cell sep-region" id="cell_29_7">-</td><td class="row-cell" id="cell_29_8">-</td><td class="row-cell sep-region" id="cell_29_9">-</td><td class="row-cell" id="cell_29_10">-</td><td class="row-cell" id="cell_29_11">-</td></tr>
+<tr class="mat-int-row"><th class="row-header">7</th><td class="row-cell" id="tcell_30">-</td><td class="row-cell" id="cell_30_0">-</td><td class="row-cell sep-region" id="cell_30_1">-</td><td class="row-cell" id="cell_30_2">-</td><td class="row-cell sep-region" id="cell_30_3">-</td><td class="row-cell" id="cell_30_4">-</td><td class="row-cell sep-period" id="cell_30_5">-</td><td class="row-cell" id="cell_30_6">-</td><td class="row-cell sep-region" id="cell_30_7">-</td><td class="row-cell" id="cell_30_8">-</td><td class="row-cell sep-region" id="cell_30_9">-</td><td class="row-cell" id="cell_30_10">-</td><td class="row-cell" id="cell_30_11">-</td></tr>
+<tr><th class="row-header">7.2</th><td class="row-cell" id="tcell_31">-</td><td class="row-cell" id="cell_31_0">-</td><td class="row-cell sep-region" id="cell_31_1">-</td><td class="row-cell" id="cell_31_2">-</td><td class="row-cell sep-region" id="cell_31_3">-</td><td class="row-cell" id="cell_31_4">-</td><td class="row-cell sep-period" id="cell_31_5">-</td><td class="row-cell" id="cell_31_6">-</td><td class="row-cell sep-region" id="cell_31_7">-</td><td class="row-cell" id="cell_31_8">-</td><td class="row-cell sep-region" id="cell_31_9">-</td><td class="row-cell" id="cell_31_10">-</td><td class="row-cell" id="cell_31_11">-</td></tr>
+<tr><th class="row-header">7.4</th><td class="row-cell" id="tcell_32">-</td><td class="row-cell" id="cell_32_0">-</td><td class="row-cell sep-region" id="cell_32_1">-</td><td class="row-cell" id="cell_32_2">-</td><td class="row-cell sep-region" id="cell_32_3">-</td><td class="row-cell" id="cell_32_4">-</td><td class="row-cell sep-period" id="cell_32_5">-</td><td class="row-cell" id="cell_32_6">-</td><td class="row-cell sep-region" id="cell_32_7">-</td><td class="row-cell" id="cell_32_8">-</td><td class="row-cell sep-region" id="cell_32_9">-</td><td class="row-cell" id="cell_32_10">-</td><td class="row-cell" id="cell_32_11">-</td></tr>
+<tr><th class="row-header">7.6</th><td class="row-cell" id="tcell_33">-</td><td class="row-cell" id="cell_33_0">-</td><td class="row-cell sep-region" id="cell_33_1">-</td><td class="row-cell" id="cell_33_2">-</td><td class="row-cell sep-region" id="cell_33_3">-</td><td class="row-cell" id="cell_33_4">-</td><td class="row-cell sep-period" id="cell_33_5">-</td><td class="row-cell" id="cell_33_6">-</td><td class="row-cell sep-region" id="cell_33_7">-</td><td class="row-cell" id="cell_33_8">-</td><td class="row-cell sep-region" id="cell_33_9">-</td><td class="row-cell" id="cell_33_10">-</td><td class="row-cell" id="cell_33_11">-</td></tr>
+<tr><th class="row-header">7.8</th><td class="row-cell" id="tcell_34">-</td><td class="row-cell" id="cell_34_0">-</td><td class="row-cell sep-region" id="cell_34_1">-</td><td class="row-cell" id="cell_34_2">-</td><td class="row-cell sep-region" id="cell_34_3">-</td><td class="row-cell" id="cell_34_4">-</td><td class="row-cell sep-period" id="cell_34_5">-</td><td class="row-cell" id="cell_34_6">-</td><td class="row-cell sep-region" id="cell_34_7">-</td><td class="row-cell" id="cell_34_8">-</td><td class="row-cell sep-region" id="cell_34_9">-</td><td class="row-cell" id="cell_34_10">-</td><td class="row-cell" id="cell_34_11">-</td></tr>
+<tr class="mat-int-row"><th class="row-header">8</th><td class="row-cell" id="tcell_35">-</td><td class="row-cell" id="cell_35_0">-</td><td class="row-cell sep-region" id="cell_35_1">-</td><td class="row-cell" id="cell_35_2">-</td><td class="row-cell sep-region" id="cell_35_3">-</td><td class="row-cell" id="cell_35_4">-</td><td class="row-cell sep-period" id="cell_35_5">-</td><td class="row-cell" id="cell_35_6">-</td><td class="row-cell sep-region" id="cell_35_7">-</td><td class="row-cell" id="cell_35_8">-</td><td class="row-cell sep-region" id="cell_35_9">-</td><td class="row-cell" id="cell_35_10">-</td><td class="row-cell" id="cell_35_11">-</td></tr>
+<tr><th class="row-header">8.2</th><td class="row-cell" id="tcell_36">-</td><td class="row-cell" id="cell_36_0">-</td><td class="row-cell sep-region" id="cell_36_1">-</td><td class="row-cell" id="cell_36_2">-</td><td class="row-cell sep-region" id="cell_36_3">-</td><td class="row-cell" id="cell_36_4">-</td><td class="row-cell sep-period" id="cell_36_5">-</td><td class="row-cell" id="cell_36_6">-</td><td class="row-cell sep-region" id="cell_36_7">-</td><td class="row-cell" id="cell_36_8">-</td><td class="row-cell sep-region" id="cell_36_9">-</td><td class="row-cell" id="cell_36_10">-</td><td class="row-cell" id="cell_36_11">-</td></tr>
+<tr><th class="row-header">8.4</th><td class="row-cell" id="tcell_37">-</td><td class="row-cell" id="cell_37_0">-</td><td class="row-cell sep-region" id="cell_37_1">-</td><td class="row-cell" id="cell_37_2">-</td><td class="row-cell sep-region" id="cell_37_3">-</td><td class="row-cell" id="cell_37_4">-</td><td class="row-cell sep-period" id="cell_37_5">-</td><td class="row-cell" id="cell_37_6">-</td><td class="row-cell sep-region" id="cell_37_7">-</td><td class="row-cell" id="cell_37_8">-</td><td class="row-cell sep-region" id="cell_37_9">-</td><td class="row-cell" id="cell_37_10">-</td><td class="row-cell" id="cell_37_11">-</td></tr>
+<tr><th class="row-header">8.6</th><td class="row-cell" id="tcell_38">-</td><td class="row-cell" id="cell_38_0">-</td><td class="row-cell sep-region" id="cell_38_1">-</td><td class="row-cell" id="cell_38_2">-</td><td class="row-cell sep-region" id="cell_38_3">-</td><td class="row-cell" id="cell_38_4">-</td><td class="row-cell sep-period" id="cell_38_5">-</td><td class="row-cell" id="cell_38_6">-</td><td class="row-cell sep-region" id="cell_38_7">-</td><td class="row-cell" id="cell_38_8">-</td><td class="row-cell sep-region" id="cell_38_9">-</td><td class="row-cell" id="cell_38_10">-</td><td class="row-cell" id="cell_38_11">-</td></tr>
+<tr><th class="row-header">8.8</th><td class="row-cell" id="tcell_39">-</td><td class="row-cell" id="cell_39_0">-</td><td class="row-cell sep-region" id="cell_39_1">-</td><td class="row-cell" id="cell_39_2">-</td><td class="row-cell sep-region" id="cell_39_3">-</td><td class="row-cell" id="cell_39_4">-</td><td class="row-cell sep-period" id="cell_39_5">-</td><td class="row-cell" id="cell_39_6">-</td><td class="row-cell sep-region" id="cell_39_7">-</td><td class="row-cell" id="cell_39_8">-</td><td class="row-cell sep-region" id="cell_39_9">-</td><td class="row-cell" id="cell_39_10">-</td><td class="row-cell" id="cell_39_11">-</td></tr>
+<tr class="mat-int-row"><th class="row-header">9</th><td class="row-cell" id="tcell_40">-</td><td class="row-cell" id="cell_40_0">-</td><td class="row-cell sep-region" id="cell_40_1">-</td><td class="row-cell" id="cell_40_2">-</td><td class="row-cell sep-region" id="cell_40_3">-</td><td class="row-cell" id="cell_40_4">-</td><td class="row-cell sep-period" id="cell_40_5">-</td><td class="row-cell" id="cell_40_6">-</td><td class="row-cell sep-region" id="cell_40_7">-</td><td class="row-cell" id="cell_40_8">-</td><td class="row-cell sep-region" id="cell_40_9">-</td><td class="row-cell" id="cell_40_10">-</td><td class="row-cell" id="cell_40_11">-</td></tr>
+<tr><th class="row-header">9.2</th><td class="row-cell" id="tcell_41">-</td><td class="row-cell" id="cell_41_0">-</td><td class="row-cell sep-region" id="cell_41_1">-</td><td class="row-cell" id="cell_41_2">-</td><td class="row-cell sep-region" id="cell_41_3">-</td><td class="row-cell" id="cell_41_4">-</td><td class="row-cell sep-period" id="cell_41_5">-</td><td class="row-cell" id="cell_41_6">-</td><td class="row-cell sep-region" id="cell_41_7">-</td><td class="row-cell" id="cell_41_8">-</td><td class="row-cell sep-region" id="cell_41_9">-</td><td class="row-cell" id="cell_41_10">-</td><td class="row-cell" id="cell_41_11">-</td></tr>
+<tr><th class="row-header">9.4</th><td class="row-cell" id="tcell_42">-</td><td class="row-cell" id="cell_42_0">-</td><td class="row-cell sep-region" id="cell_42_1">-</td><td class="row-cell" id="cell_42_2">-</td><td class="row-cell sep-region" id="cell_42_3">-</td><td class="row-cell" id="cell_42_4">-</td><td class="row-cell sep-period" id="cell_42_5">-</td><td class="row-cell" id="cell_42_6">-</td><td class="row-cell sep-region" id="cell_42_7">-</td><td class="row-cell" id="cell_42_8">-</td><td class="row-cell sep-region" id="cell_42_9">-</td><td class="row-cell" id="cell_42_10">-</td><td class="row-cell" id="cell_42_11">-</td></tr>
+<tr><th class="row-header">9.6</th><td class="row-cell" id="tcell_43">-</td><td class="row-cell" id="cell_43_0">-</td><td class="row-cell sep-region" id="cell_43_1">-</td><td class="row-cell" id="cell_43_2">-</td><td class="row-cell sep-region" id="cell_43_3">-</td><td class="row-cell" id="cell_43_4">-</td><td class="row-cell sep-period" id="cell_43_5">-</td><td class="row-cell" id="cell_43_6">-</td><td class="row-cell sep-region" id="cell_43_7">-</td><td class="row-cell" id="cell_43_8">-</td><td class="row-cell sep-region" id="cell_43_9">-</td><td class="row-cell" id="cell_43_10">-</td><td class="row-cell" id="cell_43_11">-</td></tr>
+<tr><th class="row-header">9.8</th><td class="row-cell" id="tcell_44">-</td><td class="row-cell" id="cell_44_0">-</td><td class="row-cell sep-region" id="cell_44_1">-</td><td class="row-cell" id="cell_44_2">-</td><td class="row-cell sep-region" id="cell_44_3">-</td><td class="row-cell" id="cell_44_4">-</td><td class="row-cell sep-period" id="cell_44_5">-</td><td class="row-cell" id="cell_44_6">-</td><td class="row-cell sep-region" id="cell_44_7">-</td><td class="row-cell" id="cell_44_8">-</td><td class="row-cell sep-region" id="cell_44_9">-</td><td class="row-cell" id="cell_44_10">-</td><td class="row-cell" id="cell_44_11">-</td></tr>
+<tr class="mat-int-row"><th class="row-header">10</th><td class="row-cell" id="tcell_45">-</td><td class="row-cell" id="cell_45_0">-</td><td class="row-cell sep-region" id="cell_45_1">-</td><td class="row-cell" id="cell_45_2">-</td><td class="row-cell sep-region" id="cell_45_3">-</td><td class="row-cell" id="cell_45_4">-</td><td class="row-cell sep-period" id="cell_45_5">-</td><td class="row-cell" id="cell_45_6">-</td><td class="row-cell sep-region" id="cell_45_7">-</td><td class="row-cell" id="cell_45_8">-</td><td class="row-cell sep-region" id="cell_45_9">-</td><td class="row-cell" id="cell_45_10">-</td><td class="row-cell" id="cell_45_11">-</td></tr>
+<tr><th class="row-header">10.5</th><td class="row-cell" id="tcell_46">-</td><td class="row-cell" id="cell_46_0">-</td><td class="row-cell sep-region" id="cell_46_1">-</td><td class="row-cell" id="cell_46_2">-</td><td class="row-cell sep-region" id="cell_46_3">-</td><td class="row-cell" id="cell_46_4">-</td><td class="row-cell sep-period" id="cell_46_5">-</td><td class="row-cell" id="cell_46_6">-</td><td class="row-cell sep-region" id="cell_46_7">-</td><td class="row-cell" id="cell_46_8">-</td><td class="row-cell sep-region" id="cell_46_9">-</td><td class="row-cell" id="cell_46_10">-</td><td class="row-cell" id="cell_46_11">-</td></tr>
+<tr class="mat-int-row"><th class="row-header">11</th><td class="row-cell" id="tcell_47">-</td><td class="row-cell" id="cell_47_0">-</td><td class="row-cell sep-region" id="cell_47_1">-</td><td class="row-cell" id="cell_47_2">-</td><td class="row-cell sep-region" id="cell_47_3">-</td><td class="row-cell" id="cell_47_4">-</td><td class="row-cell sep-period" id="cell_47_5">-</td><td class="row-cell" id="cell_47_6">-</td><td class="row-cell sep-region" id="cell_47_7">-</td><td class="row-cell" id="cell_47_8">-</td><td class="row-cell sep-region" id="cell_47_9">-</td><td class="row-cell" id="cell_47_10">-</td><td class="row-cell" id="cell_47_11">-</td></tr>
+<tr><th class="row-header">11.5</th><td class="row-cell" id="tcell_48">-</td><td class="row-cell" id="cell_48_0">-</td><td class="row-cell sep-region" id="cell_48_1">-</td><td class="row-cell" id="cell_48_2">-</td><td class="row-cell sep-region" id="cell_48_3">-</td><td class="row-cell" id="cell_48_4">-</td><td class="row-cell sep-period" id="cell_48_5">-</td><td class="row-cell" id="cell_48_6">-</td><td class="row-cell sep-region" id="cell_48_7">-</td><td class="row-cell" id="cell_48_8">-</td><td class="row-cell sep-region" id="cell_48_9">-</td><td class="row-cell" id="cell_48_10">-</td><td class="row-cell" id="cell_48_11">-</td></tr>
+<tr class="mat-int-row"><th class="row-header">12</th><td class="row-cell" id="tcell_49">-</td><td class="row-cell" id="cell_49_0">-</td><td class="row-cell sep-region" id="cell_49_1">-</td><td class="row-cell" id="cell_49_2">-</td><td class="row-cell sep-region" id="cell_49_3">-</td><td class="row-cell" id="cell_49_4">-</td><td class="row-cell sep-period" id="cell_49_5">-</td><td class="row-cell" id="cell_49_6">-</td><td class="row-cell sep-region" id="cell_49_7">-</td><td class="row-cell" id="cell_49_8">-</td><td class="row-cell sep-region" id="cell_49_9">-</td><td class="row-cell" id="cell_49_10">-</td><td class="row-cell" id="cell_49_11">-</td></tr>
+<tr><th class="row-header">12.5</th><td class="row-cell" id="tcell_50">-</td><td class="row-cell" id="cell_50_0">-</td><td class="row-cell sep-region" id="cell_50_1">-</td><td class="row-cell" id="cell_50_2">-</td><td class="row-cell sep-region" id="cell_50_3">-</td><td class="row-cell" id="cell_50_4">-</td><td class="row-cell sep-period" id="cell_50_5">-</td><td class="row-cell" id="cell_50_6">-</td><td class="row-cell sep-region" id="cell_50_7">-</td><td class="row-cell" id="cell_50_8">-</td><td class="row-cell sep-region" id="cell_50_9">-</td><td class="row-cell" id="cell_50_10">-</td><td class="row-cell" id="cell_50_11">-</td></tr>
+<tr class="mat-int-row"><th class="row-header">13</th><td class="row-cell" id="tcell_51">-</td><td class="row-cell" id="cell_51_0">-</td><td class="row-cell sep-region" id="cell_51_1">-</td><td class="row-cell" id="cell_51_2">-</td><td class="row-cell sep-region" id="cell_51_3">-</td><td class="row-cell" id="cell_51_4">-</td><td class="row-cell sep-period" id="cell_51_5">-</td><td class="row-cell" id="cell_51_6">-</td><td class="row-cell sep-region" id="cell_51_7">-</td><td class="row-cell" id="cell_51_8">-</td><td class="row-cell sep-region" id="cell_51_9">-</td><td class="row-cell" id="cell_51_10">-</td><td class="row-cell" id="cell_51_11">-</td></tr>
+<tr><th class="row-header">13.5</th><td class="row-cell" id="tcell_52">-</td><td class="row-cell" id="cell_52_0">-</td><td class="row-cell sep-region" id="cell_52_1">-</td><td class="row-cell" id="cell_52_2">-</td><td class="row-cell sep-region" id="cell_52_3">-</td><td class="row-cell" id="cell_52_4">-</td><td class="row-cell sep-period" id="cell_52_5">-</td><td class="row-cell" id="cell_52_6">-</td><td class="row-cell sep-region" id="cell_52_7">-</td><td class="row-cell" id="cell_52_8">-</td><td class="row-cell sep-region" id="cell_52_9">-</td><td class="row-cell" id="cell_52_10">-</td><td class="row-cell" id="cell_52_11">-</td></tr>
+<tr class="mat-int-row"><th class="row-header">14</th><td class="row-cell" id="tcell_53">-</td><td class="row-cell" id="cell_53_0">-</td><td class="row-cell sep-region" id="cell_53_1">-</td><td class="row-cell" id="cell_53_2">-</td><td class="row-cell sep-region" id="cell_53_3">-</td><td class="row-cell" id="cell_53_4">-</td><td class="row-cell sep-period" id="cell_53_5">-</td><td class="row-cell" id="cell_53_6">-</td><td class="row-cell sep-region" id="cell_53_7">-</td><td class="row-cell" id="cell_53_8">-</td><td class="row-cell sep-region" id="cell_53_9">-</td><td class="row-cell" id="cell_53_10">-</td><td class="row-cell" id="cell_53_11">-</td></tr>
+<tr><th class="row-header">14.5</th><td class="row-cell" id="tcell_54">-</td><td class="row-cell" id="cell_54_0">-</td><td class="row-cell sep-region" id="cell_54_1">-</td><td class="row-cell" id="cell_54_2">-</td><td class="row-cell sep-region" id="cell_54_3">-</td><td class="row-cell" id="cell_54_4">-</td><td class="row-cell sep-period" id="cell_54_5">-</td><td class="row-cell" id="cell_54_6">-</td><td class="row-cell sep-region" id="cell_54_7">-</td><td class="row-cell" id="cell_54_8">-</td><td class="row-cell sep-region" id="cell_54_9">-</td><td class="row-cell" id="cell_54_10">-</td><td class="row-cell" id="cell_54_11">-</td></tr>
+<tr class="mat-int-row"><th class="row-header">15</th><td class="row-cell" id="tcell_55">-</td><td class="row-cell" id="cell_55_0">-</td><td class="row-cell sep-region" id="cell_55_1">-</td><td class="row-cell" id="cell_55_2">-</td><td class="row-cell sep-region" id="cell_55_3">-</td><td class="row-cell" id="cell_55_4">-</td><td class="row-cell sep-period" id="cell_55_5">-</td><td class="row-cell" id="cell_55_6">-</td><td class="row-cell sep-region" id="cell_55_7">-</td><td class="row-cell" id="cell_55_8">-</td><td class="row-cell sep-region" id="cell_55_9">-</td><td class="row-cell" id="cell_55_10">-</td><td class="row-cell" id="cell_55_11">-</td></tr>
+<tr><th class="row-header">15.5</th><td class="row-cell" id="tcell_56">-</td><td class="row-cell" id="cell_56_0">-</td><td class="row-cell sep-region" id="cell_56_1">-</td><td class="row-cell" id="cell_56_2">-</td><td class="row-cell sep-region" id="cell_56_3">-</td><td class="row-cell" id="cell_56_4">-</td><td class="row-cell sep-period" id="cell_56_5">-</td><td class="row-cell" id="cell_56_6">-</td><td class="row-cell sep-region" id="cell_56_7">-</td><td class="row-cell" id="cell_56_8">-</td><td class="row-cell sep-region" id="cell_56_9">-</td><td class="row-cell" id="cell_56_10">-</td><td class="row-cell" id="cell_56_11">-</td></tr>
+<tr class="mat-int-row"><th class="row-header">16</th><td class="row-cell" id="tcell_57">-</td><td class="row-cell" id="cell_57_0">-</td><td class="row-cell sep-region" id="cell_57_1">-</td><td class="row-cell" id="cell_57_2">-</td><td class="row-cell sep-region" id="cell_57_3">-</td><td class="row-cell" id="cell_57_4">-</td><td class="row-cell sep-period" id="cell_57_5">-</td><td class="row-cell" id="cell_57_6">-</td><td class="row-cell sep-region" id="cell_57_7">-</td><td class="row-cell" id="cell_57_8">-</td><td class="row-cell sep-region" id="cell_57_9">-</td><td class="row-cell" id="cell_57_10">-</td><td class="row-cell" id="cell_57_11">-</td></tr>
+<tr><th class="row-header">16.5</th><td class="row-cell" id="tcell_58">-</td><td class="row-cell" id="cell_58_0">-</td><td class="row-cell sep-region" id="cell_58_1">-</td><td class="row-cell" id="cell_58_2">-</td><td class="row-cell sep-region" id="cell_58_3">-</td><td class="row-cell" id="cell_58_4">-</td><td class="row-cell sep-period" id="cell_58_5">-</td><td class="row-cell" id="cell_58_6">-</td><td class="row-cell sep-region" id="cell_58_7">-</td><td class="row-cell" id="cell_58_8">-</td><td class="row-cell sep-region" id="cell_58_9">-</td><td class="row-cell" id="cell_58_10">-</td><td class="row-cell" id="cell_58_11">-</td></tr>
+<tr class="mat-int-row"><th class="row-header">17</th><td class="row-cell" id="tcell_59">-</td><td class="row-cell" id="cell_59_0">-</td><td class="row-cell sep-region" id="cell_59_1">-</td><td class="row-cell" id="cell_59_2">-</td><td class="row-cell sep-region" id="cell_59_3">-</td><td class="row-cell" id="cell_59_4">-</td><td class="row-cell sep-period" id="cell_59_5">-</td><td class="row-cell" id="cell_59_6">-</td><td class="row-cell sep-region" id="cell_59_7">-</td><td class="row-cell" id="cell_59_8">-</td><td class="row-cell sep-region" id="cell_59_9">-</td><td class="row-cell" id="cell_59_10">-</td><td class="row-cell" id="cell_59_11">-</td></tr>
+<tr><th class="row-header">17.5</th><td class="row-cell" id="tcell_60">-</td><td class="row-cell" id="cell_60_0">-</td><td class="row-cell sep-region" id="cell_60_1">-</td><td class="row-cell" id="cell_60_2">-</td><td class="row-cell sep-region" id="cell_60_3">-</td><td class="row-cell" id="cell_60_4">-</td><td class="row-cell sep-period" id="cell_60_5">-</td><td class="row-cell" id="cell_60_6">-</td><td class="row-cell sep-region" id="cell_60_7">-</td><td class="row-cell" id="cell_60_8">-</td><td class="row-cell sep-region" id="cell_60_9">-</td><td class="row-cell" id="cell_60_10">-</td><td class="row-cell" id="cell_60_11">-</td></tr>
+<tr class="mat-int-row"><th class="row-header">18</th><td class="row-cell" id="tcell_61">-</td><td class="row-cell" id="cell_61_0">-</td><td class="row-cell sep-region" id="cell_61_1">-</td><td class="row-cell" id="cell_61_2">-</td><td class="row-cell sep-region" id="cell_61_3">-</td><td class="row-cell" id="cell_61_4">-</td><td class="row-cell sep-period" id="cell_61_5">-</td><td class="row-cell" id="cell_61_6">-</td><td class="row-cell sep-region" id="cell_61_7">-</td><td class="row-cell" id="cell_61_8">-</td><td class="row-cell sep-region" id="cell_61_9">-</td><td class="row-cell" id="cell_61_10">-</td><td class="row-cell" id="cell_61_11">-</td></tr>
+<tr><th class="row-header">18.5</th><td class="row-cell" id="tcell_62">-</td><td class="row-cell" id="cell_62_0">-</td><td class="row-cell sep-region" id="cell_62_1">-</td><td class="row-cell" id="cell_62_2">-</td><td class="row-cell sep-region" id="cell_62_3">-</td><td class="row-cell" id="cell_62_4">-</td><td class="row-cell sep-period" id="cell_62_5">-</td><td class="row-cell" id="cell_62_6">-</td><td class="row-cell sep-region" id="cell_62_7">-</td><td class="row-cell" id="cell_62_8">-</td><td class="row-cell sep-region" id="cell_62_9">-</td><td class="row-cell" id="cell_62_10">-</td><td class="row-cell" id="cell_62_11">-</td></tr>
+<tr class="mat-int-row"><th class="row-header">19</th><td class="row-cell" id="tcell_63">-</td><td class="row-cell" id="cell_63_0">-</td><td class="row-cell sep-region" id="cell_63_1">-</td><td class="row-cell" id="cell_63_2">-</td><td class="row-cell sep-region" id="cell_63_3">-</td><td class="row-cell" id="cell_63_4">-</td><td class="row-cell sep-period" id="cell_63_5">-</td><td class="row-cell" id="cell_63_6">-</td><td class="row-cell sep-region" id="cell_63_7">-</td><td class="row-cell" id="cell_63_8">-</td><td class="row-cell sep-region" id="cell_63_9">-</td><td class="row-cell" id="cell_63_10">-</td><td class="row-cell" id="cell_63_11">-</td></tr>
+<tr><th class="row-header">19.5</th><td class="row-cell" id="tcell_64">-</td><td class="row-cell" id="cell_64_0">-</td><td class="row-cell sep-region" id="cell_64_1">-</td><td class="row-cell" id="cell_64_2">-</td><td class="row-cell sep-region" id="cell_64_3">-</td><td class="row-cell" id="cell_64_4">-</td><td class="row-cell sep-period" id="cell_64_5">-</td><td class="row-cell" id="cell_64_6">-</td><td class="row-cell sep-region" id="cell_64_7">-</td><td class="row-cell" id="cell_64_8">-</td><td class="row-cell sep-region" id="cell_64_9">-</td><td class="row-cell" id="cell_64_10">-</td><td class="row-cell" id="cell_64_11">-</td></tr>
+<tr class="mat-int-row"><th class="row-header">20</th><td class="row-cell" id="tcell_65">-</td><td class="row-cell" id="cell_65_0">-</td><td class="row-cell sep-region" id="cell_65_1">-</td><td class="row-cell" id="cell_65_2">-</td><td class="row-cell sep-region" id="cell_65_3">-</td><td class="row-cell" id="cell_65_4">-</td><td class="row-cell sep-period" id="cell_65_5">-</td><td class="row-cell" id="cell_65_6">-</td><td class="row-cell sep-region" id="cell_65_7">-</td><td class="row-cell" id="cell_65_8">-</td><td class="row-cell sep-region" id="cell_65_9">-</td><td class="row-cell" id="cell_65_10">-</td><td class="row-cell" id="cell_65_11">-</td></tr>
+<tr class="mat-int-row"><th class="row-header">30</th><td class="row-cell" id="tcell_66">-</td><td class="row-cell" id="cell_66_0">-</td><td class="row-cell sep-region" id="cell_66_1">-</td><td class="row-cell" id="cell_66_2">-</td><td class="row-cell sep-region" id="cell_66_3">-</td><td class="row-cell" id="cell_66_4">-</td><td class="row-cell sep-period" id="cell_66_5">-</td><td class="row-cell" id="cell_66_6">-</td><td class="row-cell sep-region" id="cell_66_7">-</td><td class="row-cell" id="cell_66_8">-</td><td class="row-cell sep-region" id="cell_66_9">-</td><td class="row-cell" id="cell_66_10">-</td><td class="row-cell" id="cell_66_11">-</td></tr></tbody>
+    </table>
+  </div>
+  <div class="heatmap-legend">
+    <span>红：收益率下降（涨）</span>
+    <div class="heatmap-gradient"></div>
+    <span>绿：收益率上升（跌）</span>
+  </div>
+  <div style="text-align:center;font-size:11px;color:#94a3b8;margin-top:8px">国债列显示国债收益率变化；一般债仅显示1-10年；专项债显示1-20年及30年。颜色：红=收益率下降(涨)，绿=收益率上升(跌)（中国债市惯例）</div>
+</div>
+</div>
+<script>
+var AVAILABLE_DATES=["2024-09-10", "2024-09-11", "2024-09-12", "2024-09-13", "2024-09-14", "2024-09-18", "2024-09-19", "2024-09-20", "2024-09-23", "2024-09-24", "2024-09-25", "2024-09-26", "2024-09-27", "2024-09-29", "2024-09-30", "2024-10-08", "2024-10-09", "2024-10-10", "2024-10-11", "2024-10-12", "2024-10-14", "2024-10-15", "2024-10-16", "2024-10-17", "2024-10-18", "2024-10-21", "2024-10-22", "2024-10-23", "2024-10-24", "2024-10-25", "2024-10-28", "2024-10-29", "2024-10-30", "2024-10-31", "2024-11-01", "2024-11-04", "2024-11-05", "2024-11-06", "2024-11-07", "2024-11-08", "2024-11-11", "2024-11-12", "2024-11-13", "2024-11-14", "2024-11-15", "2024-11-18", "2024-11-19", "2024-11-20", "2024-11-21", "2024-11-22", "2024-11-25", "2024-11-26", "2024-11-27", "2024-11-28", "2024-11-29", "2024-12-02", "2024-12-03", "2024-12-04", "2024-12-05", "2024-12-06", "2024-12-09", "2024-12-10", "2024-12-11", "2024-12-12", "2024-12-13", "2024-12-16", "2024-12-17", "2024-12-18", "2024-12-19", "2024-12-20", "2024-12-23", "2024-12-24", "2024-12-25", "2024-12-26", "2024-12-27", "2024-12-30", "2024-12-31", "2025-01-02", "2025-01-03", "2025-01-06", "2025-01-07", "2025-01-08", "2025-01-09", "2025-01-10", "2025-01-13", "2025-01-14", "2025-01-15", "2025-01-16", "2025-01-17", "2025-01-20", "2025-01-21", "2025-01-22", "2025-01-23", "2025-01-24", "2025-01-26", "2025-01-27", "2025-02-05", "2025-02-06", "2025-02-07", "2025-02-08", "2025-02-10", "2025-02-11", "2025-02-12", "2025-02-13", "2025-02-14", "2025-02-17", "2025-02-18", "2025-02-19", "2025-02-20", "2025-02-21", "2025-02-24", "2025-02-25", "2025-02-26", "2025-02-27", "2025-02-28", "2025-03-03", "2025-03-04", "2025-03-05", "2025-03-06", "2025-03-07", "2025-03-10", "2025-03-11", "2025-03-12", "2025-03-13", "2025-03-14", "2025-03-17", "2025-03-18", "2025-03-19", "2025-03-20", "2025-03-21", "2025-03-24", "2025-03-25", "2025-03-26", "2025-03-27", "2025-03-28", "2025-03-31", "2025-04-01", "2025-04-02", "2025-04-03", "2025-04-07", "2025-04-08", "2025-04-09", "2025-04-10", "2025-04-11", "2025-04-14", "2025-04-15", "2025-04-16", "2025-04-17", "2025-04-18", "2025-04-21", "2025-04-22", "2025-04-23", "2025-04-24", "2025-04-25", "2025-04-27", "2025-04-28", "2025-04-29", "2025-04-30", "2025-05-06", "2025-05-07", "2025-05-08", "2025-05-09", "2025-05-12", "2025-05-13", "2025-05-14", "2025-05-15", "2025-05-16", "2025-05-19", "2025-05-20", "2025-05-21", "2025-05-22", "2025-05-23", "2025-05-26", "2025-05-27", "2025-05-28", "2025-05-29", "2025-05-30", "2025-06-03", "2025-06-04", "2025-06-05", "2025-06-06", "2025-06-09", "2025-06-10", "2025-06-11", "2025-06-12", "2025-06-13", "2025-06-16", "2025-06-17", "2025-06-18", "2025-06-19", "2025-06-20", "2025-06-23", "2025-06-24", "2025-06-25", "2025-06-26", "2025-06-27", "2025-06-30", "2025-07-01", "2025-07-02", "2025-07-03", "2025-07-04", "2025-07-07", "2025-07-08", "2025-07-09", "2025-07-10", "2025-07-11", "2025-07-14", "2025-07-15", "2025-07-16", "2025-07-17", "2025-07-18", "2025-07-21", "2025-07-22", "2025-07-23", "2025-07-24", "2025-07-25", "2025-07-28", "2025-07-29", "2025-07-30", "2025-07-31", "2025-08-01", "2025-08-04", "2025-08-05", "2025-08-06", "2025-08-07", "2025-08-08", "2025-08-11", "2025-08-12", "2025-08-13", "2025-08-14", "2025-08-15", "2025-08-18", "2025-08-19", "2025-08-20", "2025-08-21", "2025-08-22", "2025-08-25", "2025-08-26", "2025-08-27", "2025-08-28", "2025-08-29", "2025-09-01", "2025-09-02", "2025-09-03", "2025-09-04", "2025-09-05", "2025-09-08", "2025-09-09", "2025-09-10", "2025-09-11", "2025-09-12", "2025-09-15", "2025-09-16", "2025-09-17", "2025-09-18", "2025-09-19", "2025-09-22", "2025-09-23", "2025-09-24", "2025-09-25", "2025-09-26", "2025-09-28", "2025-09-29", "2025-09-30", "2025-10-09", "2025-10-10", "2025-10-11", "2025-10-13", "2025-10-14", "2025-10-15", "2025-10-16", "2025-10-17", "2025-10-20", "2025-10-21", "2025-10-22", "2025-10-23", "2025-10-24", "2025-10-27", "2025-10-28", "2025-10-29", "2025-10-30", "2025-10-31", "2025-11-03", "2025-11-04", "2025-11-05", "2025-11-06", "2025-11-07", "2025-11-10", "2025-11-11", "2025-11-12", "2025-11-13", "2025-11-14", "2025-11-17", "2025-11-18", "2025-11-19", "2025-11-20", "2025-11-21", "2025-11-24", "2025-11-25", "2025-11-26", "2025-11-27", "2025-11-28", "2025-12-01", "2025-12-02", "2025-12-03", "2025-12-04", "2025-12-05", "2025-12-08", "2025-12-09", "2025-12-10", "2025-12-11", "2025-12-12", "2025-12-15", "2025-12-16", "2025-12-17", "2025-12-18", "2025-12-19", "2025-12-22", "2025-12-23", "2025-12-24", "2025-12-25", "2025-12-26", "2025-12-29", "2025-12-30", "2025-12-31", "2026-01-04", "2026-01-05", "2026-01-06", "2026-01-07", "2026-01-08", "2026-01-09", "2026-01-12", "2026-01-13", "2026-01-14", "2026-01-15", "2026-01-16", "2026-01-19", "2026-01-20", "2026-01-21", "2026-01-22", "2026-01-23", "2026-01-26", "2026-01-27", "2026-01-28", "2026-01-29", "2026-01-30", "2026-02-02", "2026-02-03", "2026-02-04", "2026-02-05", "2026-02-06", "2026-02-09", "2026-02-10", "2026-02-11", "2026-02-12", "2026-02-13", "2026-02-14", "2026-02-24", "2026-02-25", "2026-02-26", "2026-02-27", "2026-02-28", "2026-03-02", "2026-03-03", "2026-03-04", "2026-03-05", "2026-03-06", "2026-03-09", "2026-03-10", "2026-03-11", "2026-03-12", "2026-03-13", "2026-03-16", "2026-03-17", "2026-03-18", "2026-03-19", "2026-03-20", "2026-03-23", "2026-03-24", "2026-03-25", "2026-03-26", "2026-03-27", "2026-03-30", "2026-03-31", "2026-04-01", "2026-04-02", "2026-04-03", "2026-04-07", "2026-04-08", "2026-04-09", "2026-04-10", "2026-04-13", "2026-04-14", "2026-04-15", "2026-04-16", "2026-04-17", "2026-04-20", "2026-04-21", "2026-04-22", "2026-04-23", "2026-04-24", "2026-04-27", "2026-04-28", "2026-04-29", "2026-04-30", "2026-05-06", "2026-05-07", "2026-05-08", "2026-05-09", "2026-05-11", "2026-05-12", "2026-05-13", "2026-05-14", "2026-05-15", "2026-05-18", "2026-05-19", "2026-05-20", "2026-05-21", "2026-05-22", "2026-05-25", "2026-05-26", "2026-05-27", "2026-05-28", "2026-05-29", "2026-06-01", "2026-06-02", "2026-06-03", "2026-06-04", "2026-06-05"];
+var DEFAULT_COMPARE_A="2026-06-04";
+var DEFAULT_COMPARE_B="2026-06-05";
+var COMPARE_KEYS=["一线地区_一般债_2025年8月7日前", "一线地区_专项债_2025年8月7日前", "二线地区_一般债_2025年8月7日前", "二线地区_专项债_2025年8月7日前", "三线地区_一般债_2025年8月7日前", "三线地区_专项债_2025年8月7日前", "一线地区_一般债_2025年8月7日后", "一线地区_专项债_2025年8月7日后", "二线地区_一般债_2025年8月7日后", "二线地区_专项债_2025年8月7日后", "三线地区_一般债_2025年8月7日后", "三线地区_专项债_2025年8月7日后"];
+var COMPARE_LABELS=["F01", "F02", "S01", "S02", "T01", "T02", "NF01", "NF02", "NS01", "NS02", "NT01", "NT02"];
+var MATURITY_PTS=[1.0, 1.2, 1.4, 1.6, 1.8, 2.0, 2.2, 2.4, 2.6, 2.8, 3.0, 3.2, 3.4, 3.6, 3.8, 4.0, 4.2, 4.4, 4.6, 4.8, 5.0, 5.2, 5.4, 5.6, 5.8, 6.0, 6.2, 6.4, 6.6, 6.8, 7.0, 7.2, 7.4, 7.6, 7.8, 8.0, 8.2, 8.4, 8.6, 8.8, 9.0, 9.2, 9.4, 9.6, 9.8, 10.0, 10.5, 11.0, 11.5, 12.0, 12.5, 13.0, 13.5, 14.0, 14.5, 15.0, 15.5, 16.0, 16.5, 17.0, 17.5, 18.0, 18.5, 19.0, 19.5, 20.0, 30.0];
+var MATURITY_LABELS=["1", "1.2", "1.4", "1.6", "1.8", "2", "2.2", "2.4", "2.6", "2.8", "3", "3.2", "3.4", "3.6", "3.8", "4", "4.2", "4.4", "4.6", "4.8", "5", "5.2", "5.4", "5.6", "5.8", "6", "6.2", "6.4", "6.6", "6.8", "7", "7.2", "7.4", "7.6", "7.8", "8", "8.2", "8.4", "8.6", "8.8", "9", "9.2", "9.4", "9.6", "9.8", "10", "10.5", "11", "11.5", "12", "12.5", "13", "13.5", "14", "14.5", "15", "15.5", "16", "16.5", "17", "17.5", "18", "18.5", "19", "19.5", "20", "30"];
+var COMPARE_IS_ZX=[false, true, false, true, false, true, false, true, false, true, false, true];
+var MAT_VALID_YB=[true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false];
+var MAT_VALID_ZX=[true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true];
+
+function closestYield(curve, targetX) {
+  if(!curve || curve.length===0) return null;
+  var best=curve[0], bestDist=Math.abs(curve[0].x-targetX);
+  for(var i=1;i<curve.length;i++){
+    var d=Math.abs(curve[i].x-targetX);
+    if(d<bestDist){best=curve[i];bestDist=d;}
+  }
+  return best.y;
+}
+
+function getCurvesForDate(date) {
+  var bank=ALL_DATES[date];
+  if(!bank) return {};
+  return bank.curves||{};
+}
+
+function refreshHeatmap() {
+  var dA=document.getElementById('dateA').value;
+  var dB=document.getElementById('dateB').value;
+  var curvesA=getCurvesForDate(dA);
+  var curvesB=getCurvesForDate(dB);
+  var allDeltas=[];
+  var matrix=[];
+
+  // 国债收益率变化
+  var tsyDeltas=[];
+  for(var mi=0;mi<MATURITY_PTS.length;mi++){
+    var mat=MATURITY_PTS[mi];
+    var yA=closestYield(curvesA['国债'],mat);
+    var yB=closestYield(curvesB['国债'],mat);
+    var delta=null;
+    if(yA!==null && yB!==null && !isNaN(yA) && !isNaN(yB)){
+      delta=(yB-yA)*100;
+    }
+    tsyDeltas.push(delta);
+    if(delta!==null) allDeltas.push(Math.abs(delta));
+  }
+
+  for(var mi=0;mi<MATURITY_PTS.length;mi++){
+    var mat=MATURITY_PTS[mi];
+    var row=[];
+    for(var ki=0;ki<COMPARE_KEYS.length;ki++){
+      var k=COMPARE_KEYS[ki];
+      var isValid=true;
+      if(COMPARE_IS_ZX[ki]){ isValid=MAT_VALID_ZX[mi]; }
+      else { isValid=MAT_VALID_YB[mi]; }
+      if(!isValid){ row.push(null); continue; }
+      var yA=closestYield(curvesA[k],mat);
+      var yB=closestYield(curvesB[k],mat);
+      var delta=null;
+      if(yA!==null && yB!==null && !isNaN(yA) && !isNaN(yB)){
+        delta=(yB-yA)*100;
+      }
+      row.push(delta);
+      if(delta!==null) allDeltas.push(Math.abs(delta));
+    }
+    matrix.push(row);
+  }
+
+  var maxAbs=0;
+  if(allDeltas.length>0){
+    allDeltas.sort(function(a,b){return b-a;});
+    var p95idx=Math.max(0,Math.floor(allDeltas.length*0.05));
+    maxAbs=allDeltas[p95idx]||1;
+  }
+  maxAbs=Math.max(maxAbs,1);
+
+  for(var mi=0;mi<MATURITY_PTS.length;mi++){
+    // 国债列
+    (function(){
+      var cell=document.getElementById('tcell_'+mi);
+      if(!cell) return;
+      var delta=tsyDeltas[mi];
+      if(delta===null){
+        cell.textContent='-';
+        cell.style.background='#f8fafc';
+        cell.style.color='#94a3b8';
+        cell.className='';
+      } else {
+        var absRel=Math.min(1,Math.abs(delta)/maxAbs);
+        var r2,g2,b2;
+        if(Math.abs(delta)<0.005){
+          r2=255;g2=255;b2=255;
+          cell.style.color='#94a3b8';
+          cell.className='zero-cell';
+        } else if(delta<0){
+          r2=Math.round(255-(255-200)*absRel);
+          g2=Math.round(255-(255-30)*absRel);
+          b2=Math.round(255-(255-30)*absRel);
+          cell.style.color=absRel>0.55?'#fff':'#1e293b';
+          cell.className='';
+        } else {
+          r2=Math.round(255-(255-20)*absRel);
+          g2=Math.round(255-(255-160)*absRel);
+          b2=Math.round(255-(255-20)*absRel);
+          cell.style.color=absRel>0.55?'#fff':'#1e293b';
+          cell.className='';
+        }
+        cell.style.background='rgb('+r2+','+g2+','+b2+')';
+        var sign=delta>0?'+':'';
+        cell.innerHTML='<span class="hm-value">'+sign+delta.toFixed(2)+'</span>';
+      }
+    })();
+    for(var ki=0;ki<COMPARE_KEYS.length;ki++){
+      var cellId='cell_'+mi+'_'+ki;
+      var cell=document.getElementById(cellId);
+      if(!cell) continue;
+      var delta=matrix[mi][ki];
+      if(delta===null){
+        cell.textContent='-';
+        cell.style.background='#f8fafc';
+        cell.style.color='#94a3b8';
+        cell.className='';
+      } else {
+        var absRel=Math.min(1,Math.abs(delta)/maxAbs);
+        var r2,g2,b2;
+        if(Math.abs(delta)<0.005){
+          r2=255;g2=255;b2=255;
+          cell.style.color='#94a3b8';
+          cell.className='zero-cell';
+        } else if(delta<0){
+          // 收益率下降(涨) = 红
+          r2=Math.round(255-(255-200)*absRel);
+          g2=Math.round(255-(255-30)*absRel);
+          b2=Math.round(255-(255-30)*absRel);
+          cell.style.color=absRel>0.55?'#fff':'#1e293b';
+          cell.className='';
+        } else {
+          // 收益率上升(跌) = 绿
+          r2=Math.round(255-(255-20)*absRel);
+          g2=Math.round(255-(255-160)*absRel);
+          b2=Math.round(255-(255-20)*absRel);
+          cell.style.color=absRel>0.55?'#fff':'#1e293b';
+          cell.className='';
+        }
+        cell.style.background='rgb('+r2+','+g2+','+b2+')';
+        var sign=delta>0?'+':'';
+        cell.innerHTML='<span class="hm-value">'+sign+delta.toFixed(2)+'</span>';
+      }
+    }
+  }
+  document.getElementById('maxAbs').textContent='单位: BP | 色阶范围: ±'+maxAbs.toFixed(1)+' BP';
+}
+
+(function(){
+  var savedA, savedB;
+  try{ savedA=localStorage.getItem('bond_compare_dateA');
+        savedB=localStorage.getItem('bond_compare_dateB'); }catch(e){}
+  var selA=document.getElementById('dateA');
+  var selB=document.getElementById('dateB');
+  if(selA) selA.value=savedA||DEFAULT_COMPARE_A||'';
+  if(selB) selB.value=savedB||DEFAULT_COMPARE_B||'';
+  if(selA&&selB){
+    selA.addEventListener('change',function(){
+      try{localStorage.setItem('bond_compare_dateA',this.value);}catch(e){}
+      refreshHeatmap();
+    });
+    selB.addEventListener('change',function(){
+      try{localStorage.setItem('bond_compare_dateB',this.value);}catch(e){}
+      refreshHeatmap();
+    });
+  }
+  refreshHeatmap();
+})();
+
+</script>
+</body>
+</html>

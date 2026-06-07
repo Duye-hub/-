@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>地方政府债收益率曲线分析</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'PingFang SC','Microsoft YaHei',sans-serif;background:#0f172a;color:#e2e8f0;min-height:100vh;display:flex;align-items:center;justify-content:center}
+.container{max-width:600px;width:90%;padding:2rem}
+h1{font-size:1.5rem;font-weight:600;color:#f1f5f9;margin-bottom:.5rem;text-align:center}
+.subtitle{font-size:.85rem;color:#64748b;text-align:center;margin-bottom:2rem}
+.card-grid{display:grid;grid-template-columns:1fr 1fr;gap:1rem}
+.card{background:#1e293b;border:1px solid #334155;border-radius:12px;padding:1.25rem;text-decoration:none;color:inherit;transition:all .2s;display:block}
+.card:hover{background:#263044;border-color:#475569;transform:translateY(-2px)}
+.card-icon{font-size:1.5rem;margin-bottom:.5rem}
+.card-title{font-size:.95rem;font-weight:600;color:#f1f5f9;margin-bottom:.25rem}
+.card-desc{font-size:.78rem;color:#94a3b8;line-height:1.4}
+.footer{text-align:center;margin-top:2rem;font-size:.75rem;color:#334155}
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>地方政府债收益率曲线</h1>
+  <p class="subtitle">银行间市场 &nbsp;|&nbsp; 2024-09-10 ~ 2026-06-04 &nbsp;|&nbsp; 428 交易日</p>
+  <div class="card-grid">
+    <a href="local_bond_yield.html" class="card">
+      <div class="card-icon">📈</div>
+      <div class="card-title">收益率曲线</div>
+      <div class="card-desc">六档分组曲线，免税 / 新税，一线 / 二线 / 三线</div>
+    </a>
+    <a href="local_bond_ride.html" class="card">
+      <div class="card-icon">🚴</div>
+      <div class="card-title">骑乘收益</div>
+      <div class="card-desc">各期限骑乘收益（BP），横跨 1-10Y / 1-30Y</div>
+    </a>
+    <a href="local_bond_compare.html" class="card">
+      <div class="card-icon">🔥</div>
+      <div class="card-title">变化对比</div>
+      <div class="card-desc">双日期热力图，红涨绿跌，精确到 0.01BP</div>
+    </a>
+    <a href="local_bond_spread.html" class="card">
+      <div class="card-icon">📊</div>
+      <div class="card-title">期限利差</div>
+      <div class="card-desc">7 对标准利差 + 自定义曲线利差分析</div>
+    </a>
+    <a href="local_bond_spread_tsy.html" class="card">
+      <div class="card-icon">🏦</div>
+      <div class="card-title">国债利差</div>
+      <div class="card-desc">13期限×12曲线利差热力图 + 分位数 + 自定义分析</div>
+    </a>
+  </div>
+  <div class="footer">v11.17 | 5 页面：收益率 / 骑乘 / 变化对比 / 期限利差 / 国债利差</div>
+</div>
+</body>
+</html>

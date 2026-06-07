@@ -1,0 +1,579 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>地方政府债 — 国债利差分析</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script src="data.js"></script>
+<style>
+
+* {margin:0; padding:0; box-sizing:border-box}
+body {font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Noto Sans SC",sans-serif; background:#f1f5f9; color:#1e293b; padding:20px}
+.wrap {max-width:1400px; margin:0 auto}
+h1 {font-size:22px; font-weight:700; color:#0f172a; margin-bottom:2px}
+.sub {font-size:12px; color:#64748b; margin-bottom:14px}
+.nav {display:flex; gap:6px; margin-bottom:18px; border-bottom:2px solid #e2e8f0; padding-bottom:10px}
+.nav a {padding:7px 16px; border-radius:6px 6px 0 0; font-size:13px; font-weight:500; color:#64748b; text-decoration:none; transition:all .15s}
+.nav a:hover {background:#e2e8f0; color:#0f172a}
+.nav a.active {background:#2563eb; color:#fff}
+.section {background:#fff; border-radius:10px; padding:18px 20px; margin-bottom:20px; box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.section-title {font-size:15px; font-weight:700; color:#1e293b; margin-bottom:12px; padding-bottom:8px; border-bottom:1px solid #f1f5f9}
+.grid {display:grid; grid-template-columns:repeat(2,1fr); gap:16px}
+@media(max-width:960px){.grid{grid-template-columns:1fr}}
+.card {background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:12px}
+.card-title {font-size:12px; font-weight:600; color:#475569; margin-bottom:8px}
+.card-canvas {height:260px}
+.legend {display:flex; flex-wrap:wrap; gap:10px; margin-top:8px; font-size:11px; color:#64748b}
+.l-item {display:flex; align-items:center; gap:4px; cursor:pointer; padding:2px 6px; border-radius:4px; transition:all .15s}
+.l-item:hover {background:#f1f5f9}
+.l-item.hidden {opacity:0.35}
+.l-dot {width:10px; height:3px; border-radius:2px}
+.l-dot.dash {height:0; border-top:2px dashed #666}
+.date-bar {display:flex; align-items:center; gap:10px; margin-bottom:14px; flex-wrap:wrap}
+.date-label {font-size:13px; color:#475569; font-weight:500}
+.date-input {padding:5px 10px; border:1px solid #cbd5e1; border-radius:6px; font-size:13px; color:#1e293b; background:#fff}
+.date-input:focus {outline:none; border-color:#2563eb; box-shadow:0 0 0 2px rgba(37,99,235,.18)}
+.date-updated {font-size:11px; color:#94a3b8; margin-left:4px}
+.date-arrow {font-size:15px; color:#94a3b8; font-weight:700}
+
+/* Heatmap styles */
+.heatmap-outer {width:100%; overflow-x:auto; border:1px solid #e2e8f0; border-radius:8px; background:#fff}
+.heatmap-table {border-collapse:separate; border-spacing:0; width:100%; min-width:1100px; font-size:11px}
+.heatmap-table th,.heatmap-table td {padding:4px 5px; text-align:center; border:1px solid #e2e8f0}
+.heatmap-table thead th {background:#f1f5f9; font-weight:600; font-size:10px; color:#475569}
+.heatmap-table th.row-header {min-width:48px; text-align:right; font-weight:700; color:#64748b; font-size:12px; padding:3px 6px; background:#f8fafc}
+.heatmap-table thead th.period-header {font-size:12px; color:#1e293b; letter-spacing:0.5px; padding:5px 4px}
+.heatmap-table thead th.col-header {font-size:10px; padding:5px 3px; line-height:1.3; min-width:62px}
+.heatmap-table td {min-width:62px; font-variant-numeric:tabular-nums; font-size:11px; padding:3px 4px; transition:all 0.15s}
+.heatmap-table td:hover {outline:2px solid #2563eb; outline-offset:-2px; z-index:2; position:relative}
+.heatmap-table .zero-cell {color:#94a3b8}
+.heatmap-table .sep-region {border-right:2px solid #cbd5e1 !important}
+.heatmap-table .sep-period {border-right:3px solid #64748b !important}
+.heatmap-table tr.mat-int-row {background:rgba(241,245,249,0.6)}
+.heatmap-table tr.mat-int-row th.row-header {font-weight:800; color:#334155; font-size:13px}
+.heatmap-table thead th.bg-yx {background:#eff6ff}
+.heatmap-table thead th.bg-ex {background:#fff7ed}
+.heatmap-table thead th.bg-sx {background:#ecfdf5}
+.heatmap-legend {display:flex; align-items:center; justify-content:center; gap:10px; margin-top:14px; font-size:12px; color:#64748b}
+.heatmap-gradient {width:200px; height:16px; border-radius:4px; border:1px solid #e2e8f0; background:linear-gradient(to right,#16a34a 0%,#dcfce7 40%,#fff 50%,#fef2f2 60%,#dc2626 100%)}
+.hm-value {font-weight:700; font-variant-numeric:tabular-nums}
+.hm-pct {font-size:9px; font-weight:600; opacity:0.82; font-variant-numeric:tabular-nums; letter-spacing:0.3px}
+.pct-bar {display:flex; align-items:center; gap:10px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:8px 14px; margin-bottom:10px; flex-wrap:wrap}
+.pct-bar label {font-size:11px; color:#64748b; white-space:nowrap}
+.pct-bar input[type=date] {font-size:11px; border:1px solid #cbd5e1; border-radius:5px; padding:3px 7px; color:#1e293b; background:#fff}
+.pct-bar span#pctInfo {font-size:11px; color:#94a3b8; margin-left:4px}
+.pct-legend {display:flex; gap:14px; align-items:center; font-size:10px; color:#64748b; margin-left:auto}
+.pct-legend-item {display:flex; align-items:center; gap:4px}
+.pct-swatch {width:14px; height:14px; border-radius:3px; border:1px solid rgba(0,0,0,.1)}
+
+/* Custom spread analysis */
+.cust-section {background:#fff; border-radius:10px; padding:20px 24px; margin-bottom:20px; box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.cust-title {font-size:15px; font-weight:700; color:#1e293b; margin-bottom:6px; padding-bottom:8px; border-bottom:1px solid #f1f5f9}
+.cust-sub {font-size:11px; color:#94a3b8; margin-bottom:16px}
+.cust-controls {display:flex; flex-wrap:wrap; gap:12px; align-items:flex-end; margin-bottom:16px}
+.cust-group {display:flex; flex-direction:column; gap:3px}
+.cust-group label {font-size:11px; color:#64748b; font-weight:500; white-space:nowrap}
+.cust-select, .cust-input {padding:6px 10px; border:1px solid #cbd5e1; border-radius:6px; font-size:12px; color:#1e293b; background:#fff; min-width:120px}
+.cust-select:focus, .cust-input:focus {outline:none; border-color:#2563eb; box-shadow:0 0 0 2px rgba(37,99,235,.15)}
+.cust-btn {padding:7px 20px; background:#2563eb; color:#fff; border:none; border-radius:6px; font-size:12px; font-weight:600; cursor:pointer; transition:all .15s; white-space:nowrap}
+.cust-btn:hover {background:#1d4ed8; transform:translateY(-1px)}
+.cust-chart-wrap {height:320px; margin:12px 0 20px}
+.cust-stats {display:flex; flex-wrap:wrap; gap:10px}
+.cust-stat {flex:1; min-width:100px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:10px 14px; text-align:center}
+.cust-stat-val {font-size:18px; font-weight:700; color:#1e293b; font-variant-numeric:tabular-nums}
+.cust-stat-val.red {color:#dc2626}
+.cust-stat-val.green {color:#059669}
+.cust-stat-label {font-size:11px; color:#64748b; margin-top:2px}
+.cust-stat-date {font-size:10px; color:#94a3b8}
+.cust-vs {font-size:16px; color:#94a3b8; font-weight:700; align-self:center; margin:0 2px; padding-bottom:14px}
+
+/* Daily analysis page */
+.db-group {display:flex; flex-direction:column; gap:2px}
+.db-group label {font-size:11px; color:#64748b; font-weight:500}
+.db-input {padding:5px 8px; border:1px solid #cbd5e1; border-radius:5px; font-size:12px; color:#1e293b; background:#fff}
+.db-input:focus {outline:none; border-color:#2563eb}
+.da-table-wrap {width:100%; overflow-x:auto; border:1px solid #e2e8f0; border-radius:8px; background:#fff; margin-bottom:12px}
+.da-table {border-collapse:separate; border-spacing:0; width:100%; min-width:1400px; font-size:11px}
+.da-table th,.da-table td {padding:3px 4px; text-align:center; border:1px solid #e2e8f0}
+.da-table thead th {background:#f1f5f9; font-weight:600; font-size:10px; color:#475569; padding:6px 3px}
+.da-mat {font-weight:700; color:#64748b; font-size:12px; padding:3px 6px!important; background:#f8fafc; min-width:40px}
+.da-pos {color:#dc2626; font-weight:600; font-size:10px}
+.da-neg {color:#059669; font-weight:600; font-size:10px}
+.da-legend {display:flex; gap:16px; align-items:center; font-size:10px; color:#64748b; margin-bottom:16px; flex-wrap:wrap}
+.da-legend-item {display:flex; align-items:center; gap:4px}
+.da-swatch {width:14px; height:14px; border-radius:3px; border:1px solid rgba(0,0,0,.1); display:inline-block}
+.da-pct-pos {color:#dc2626; font-weight:600; font-size:10px}
+.da-pct-neg {color:#059669; font-weight:600; font-size:10px}
+.da-value-section {background:#fff; border-radius:10px; padding:18px 20px; margin-bottom:20px; box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.da-value-title {font-size:15px; font-weight:700; color:#1e293b; margin-bottom:12px; padding-bottom:8px; border-bottom:1px solid #f1f5f9}
+
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>地方政府债 — 国债利差分析</h1>
+<div class="sub">数据来源：银行间债券市场&nbsp;|&nbsp; 步长：0.2年(1-10Y) / 0.5年(10-20Y)&nbsp;|&nbsp; 分地区：一线(F)/二线(S)/三线(T)</div>
+<div class="date-bar">
+  <span class="date-label">数据日期：</span>
+  <input type="date" id="dateInput" class="date-input" value="2026-06-05" min="2024-09-10" max="2026-06-05" onchange="if(this.value)refreshTsSpread()">
+  <span class="date-updated" id="dateUpdated"></span>
+</div>
+<div class="nav"><a class="" href="local_bond_yield.html">收益率曲线</a><a class="" href="local_bond_compare.html">变化对比</a><a class="active" href="local_bond_spread_tsy.html">国债利差</a><a class="" href="local_bond_spread.html">期限利差</a><a class="" href="local_bond_ride.html">骑乘收益</a></div>
+<div class="section">
+  <div class="section-title">国债利差热力图 <span style="font-weight:400;font-size:12px;color:#94a3b8;margin-left:8px" id="maxAbs">单位: BP</span></div>
+<div class="pct-bar">
+  <label>分位数参考期间：</label>
+  <input type="date" id="pDateFrom" value="2024-09-10" min="2024-09-10" max="2026-06-05">
+  <span style="color:#94a3b8;font-size:11px"> 至 </span>
+  <input type="date" id="pDateTo" value="2026-06-05" min="2024-09-10" max="2026-06-05">
+  <span id="pctInfo" style="font-size:11px;color:#94a3b8;margin-left:6px"></span>
+  <div class="pct-legend">
+    <div class="pct-legend-item"><div class="pct-swatch" style="background:linear-gradient(to right,#16a34a,#fff,#dc2626)"></div><span>利差&lt;0绿 / =0白 / &gt;0红</span></div>
+    <div class="pct-legend-item"><span style="font-size:9px;color:#94a3b8">分位数 = X% 均值</span></div>
+  </div>
+</div>
+  <div class="heatmap-outer">
+    <table class="heatmap-table">
+      <thead><tr><th class="row-header" rowspan="3">期限</th><th class="period-header sep-period" colspan="6">免税</th><th class="period-header" colspan="6">新税</th></tr><tr><th class="period-header bg-yx" colspan="2">F</th><th class="period-header bg-ex" colspan="2">S</th><th class="period-header bg-sx sep-period" colspan="2">T</th><th class="period-header bg-yx" colspan="2">F</th><th class="period-header bg-ex" colspan="2">S</th><th class="period-header bg-sx" colspan="2">T</th></tr><tr><th class="col-header bg-yx">F01</th><th class="col-header bg-yx sep-region">F02</th><th class="col-header bg-ex">S01</th><th class="col-header bg-ex sep-region">S02</th><th class="col-header bg-sx">T01</th><th class="col-header bg-sx sep-period">T02</th><th class="col-header bg-yx">NF01</th><th class="col-header bg-yx sep-region">NF02</th><th class="col-header bg-ex">NS01</th><th class="col-header bg-ex sep-region">NS02</th><th class="col-header bg-sx">NT01</th><th class="col-header bg-sx">NT02</th></tr></thead>
+      <tbody><tr><th class="row-header" style="font-weight:700;font-size:12px">1Y</th><td class="row-cell" id="tscell_0_0">-</td><td class="row-cell sep-region" id="tscell_0_1">-</td><td class="row-cell" id="tscell_0_2">-</td><td class="row-cell sep-region" id="tscell_0_3">-</td><td class="row-cell" id="tscell_0_4">-</td><td class="row-cell sep-period" id="tscell_0_5">-</td><td class="row-cell" id="tscell_0_6">-</td><td class="row-cell sep-region" id="tscell_0_7">-</td><td class="row-cell" id="tscell_0_8">-</td><td class="row-cell sep-region" id="tscell_0_9">-</td><td class="row-cell" id="tscell_0_10">-</td><td class="row-cell" id="tscell_0_11">-</td></tr>
+<tr><th class="row-header" style="font-weight:700;font-size:12px">2Y</th><td class="row-cell" id="tscell_1_0">-</td><td class="row-cell sep-region" id="tscell_1_1">-</td><td class="row-cell" id="tscell_1_2">-</td><td class="row-cell sep-region" id="tscell_1_3">-</td><td class="row-cell" id="tscell_1_4">-</td><td class="row-cell sep-period" id="tscell_1_5">-</td><td class="row-cell" id="tscell_1_6">-</td><td class="row-cell sep-region" id="tscell_1_7">-</td><td class="row-cell" id="tscell_1_8">-</td><td class="row-cell sep-region" id="tscell_1_9">-</td><td class="row-cell" id="tscell_1_10">-</td><td class="row-cell" id="tscell_1_11">-</td></tr>
+<tr><th class="row-header" style="font-weight:700;font-size:12px">3Y</th><td class="row-cell" id="tscell_2_0">-</td><td class="row-cell sep-region" id="tscell_2_1">-</td><td class="row-cell" id="tscell_2_2">-</td><td class="row-cell sep-region" id="tscell_2_3">-</td><td class="row-cell" id="tscell_2_4">-</td><td class="row-cell sep-period" id="tscell_2_5">-</td><td class="row-cell" id="tscell_2_6">-</td><td class="row-cell sep-region" id="tscell_2_7">-</td><td class="row-cell" id="tscell_2_8">-</td><td class="row-cell sep-region" id="tscell_2_9">-</td><td class="row-cell" id="tscell_2_10">-</td><td class="row-cell" id="tscell_2_11">-</td></tr>
+<tr><th class="row-header" style="font-weight:700;font-size:12px">4Y</th><td class="row-cell" id="tscell_3_0">-</td><td class="row-cell sep-region" id="tscell_3_1">-</td><td class="row-cell" id="tscell_3_2">-</td><td class="row-cell sep-region" id="tscell_3_3">-</td><td class="row-cell" id="tscell_3_4">-</td><td class="row-cell sep-period" id="tscell_3_5">-</td><td class="row-cell" id="tscell_3_6">-</td><td class="row-cell sep-region" id="tscell_3_7">-</td><td class="row-cell" id="tscell_3_8">-</td><td class="row-cell sep-region" id="tscell_3_9">-</td><td class="row-cell" id="tscell_3_10">-</td><td class="row-cell" id="tscell_3_11">-</td></tr>
+<tr><th class="row-header" style="font-weight:700;font-size:12px">5Y</th><td class="row-cell" id="tscell_4_0">-</td><td class="row-cell sep-region" id="tscell_4_1">-</td><td class="row-cell" id="tscell_4_2">-</td><td class="row-cell sep-region" id="tscell_4_3">-</td><td class="row-cell" id="tscell_4_4">-</td><td class="row-cell sep-period" id="tscell_4_5">-</td><td class="row-cell" id="tscell_4_6">-</td><td class="row-cell sep-region" id="tscell_4_7">-</td><td class="row-cell" id="tscell_4_8">-</td><td class="row-cell sep-region" id="tscell_4_9">-</td><td class="row-cell" id="tscell_4_10">-</td><td class="row-cell" id="tscell_4_11">-</td></tr>
+<tr><th class="row-header" style="font-weight:700;font-size:12px">6Y</th><td class="row-cell" id="tscell_5_0">-</td><td class="row-cell sep-region" id="tscell_5_1">-</td><td class="row-cell" id="tscell_5_2">-</td><td class="row-cell sep-region" id="tscell_5_3">-</td><td class="row-cell" id="tscell_5_4">-</td><td class="row-cell sep-period" id="tscell_5_5">-</td><td class="row-cell" id="tscell_5_6">-</td><td class="row-cell sep-region" id="tscell_5_7">-</td><td class="row-cell" id="tscell_5_8">-</td><td class="row-cell sep-region" id="tscell_5_9">-</td><td class="row-cell" id="tscell_5_10">-</td><td class="row-cell" id="tscell_5_11">-</td></tr>
+<tr><th class="row-header" style="font-weight:700;font-size:12px">7Y</th><td class="row-cell" id="tscell_6_0">-</td><td class="row-cell sep-region" id="tscell_6_1">-</td><td class="row-cell" id="tscell_6_2">-</td><td class="row-cell sep-region" id="tscell_6_3">-</td><td class="row-cell" id="tscell_6_4">-</td><td class="row-cell sep-period" id="tscell_6_5">-</td><td class="row-cell" id="tscell_6_6">-</td><td class="row-cell sep-region" id="tscell_6_7">-</td><td class="row-cell" id="tscell_6_8">-</td><td class="row-cell sep-region" id="tscell_6_9">-</td><td class="row-cell" id="tscell_6_10">-</td><td class="row-cell" id="tscell_6_11">-</td></tr>
+<tr><th class="row-header" style="font-weight:700;font-size:12px">8Y</th><td class="row-cell" id="tscell_7_0">-</td><td class="row-cell sep-region" id="tscell_7_1">-</td><td class="row-cell" id="tscell_7_2">-</td><td class="row-cell sep-region" id="tscell_7_3">-</td><td class="row-cell" id="tscell_7_4">-</td><td class="row-cell sep-period" id="tscell_7_5">-</td><td class="row-cell" id="tscell_7_6">-</td><td class="row-cell sep-region" id="tscell_7_7">-</td><td class="row-cell" id="tscell_7_8">-</td><td class="row-cell sep-region" id="tscell_7_9">-</td><td class="row-cell" id="tscell_7_10">-</td><td class="row-cell" id="tscell_7_11">-</td></tr>
+<tr><th class="row-header" style="font-weight:700;font-size:12px">9Y</th><td class="row-cell" id="tscell_8_0">-</td><td class="row-cell sep-region" id="tscell_8_1">-</td><td class="row-cell" id="tscell_8_2">-</td><td class="row-cell sep-region" id="tscell_8_3">-</td><td class="row-cell" id="tscell_8_4">-</td><td class="row-cell sep-period" id="tscell_8_5">-</td><td class="row-cell" id="tscell_8_6">-</td><td class="row-cell sep-region" id="tscell_8_7">-</td><td class="row-cell" id="tscell_8_8">-</td><td class="row-cell sep-region" id="tscell_8_9">-</td><td class="row-cell" id="tscell_8_10">-</td><td class="row-cell" id="tscell_8_11">-</td></tr>
+<tr><th class="row-header" style="font-weight:700;font-size:12px">10Y</th><td class="row-cell" id="tscell_9_0">-</td><td class="row-cell sep-region" id="tscell_9_1">-</td><td class="row-cell" id="tscell_9_2">-</td><td class="row-cell sep-region" id="tscell_9_3">-</td><td class="row-cell" id="tscell_9_4">-</td><td class="row-cell sep-period" id="tscell_9_5">-</td><td class="row-cell" id="tscell_9_6">-</td><td class="row-cell sep-region" id="tscell_9_7">-</td><td class="row-cell" id="tscell_9_8">-</td><td class="row-cell sep-region" id="tscell_9_9">-</td><td class="row-cell" id="tscell_9_10">-</td><td class="row-cell" id="tscell_9_11">-</td></tr>
+<tr><th class="row-header" style="font-weight:700;font-size:12px">15Y</th><td class="row-cell" id="tscell_10_0">-</td><td class="row-cell sep-region" id="tscell_10_1">-</td><td class="row-cell" id="tscell_10_2">-</td><td class="row-cell sep-region" id="tscell_10_3">-</td><td class="row-cell" id="tscell_10_4">-</td><td class="row-cell sep-period" id="tscell_10_5">-</td><td class="row-cell" id="tscell_10_6">-</td><td class="row-cell sep-region" id="tscell_10_7">-</td><td class="row-cell" id="tscell_10_8">-</td><td class="row-cell sep-region" id="tscell_10_9">-</td><td class="row-cell" id="tscell_10_10">-</td><td class="row-cell" id="tscell_10_11">-</td></tr>
+<tr><th class="row-header" style="font-weight:700;font-size:12px">20Y</th><td class="row-cell" id="tscell_11_0">-</td><td class="row-cell sep-region" id="tscell_11_1">-</td><td class="row-cell" id="tscell_11_2">-</td><td class="row-cell sep-region" id="tscell_11_3">-</td><td class="row-cell" id="tscell_11_4">-</td><td class="row-cell sep-period" id="tscell_11_5">-</td><td class="row-cell" id="tscell_11_6">-</td><td class="row-cell sep-region" id="tscell_11_7">-</td><td class="row-cell" id="tscell_11_8">-</td><td class="row-cell sep-region" id="tscell_11_9">-</td><td class="row-cell" id="tscell_11_10">-</td><td class="row-cell" id="tscell_11_11">-</td></tr>
+<tr><th class="row-header" style="font-weight:700;font-size:12px">30Y</th><td class="row-cell" id="tscell_12_0">-</td><td class="row-cell sep-region" id="tscell_12_1">-</td><td class="row-cell" id="tscell_12_2">-</td><td class="row-cell sep-region" id="tscell_12_3">-</td><td class="row-cell" id="tscell_12_4">-</td><td class="row-cell sep-period" id="tscell_12_5">-</td><td class="row-cell" id="tscell_12_6">-</td><td class="row-cell sep-region" id="tscell_12_7">-</td><td class="row-cell" id="tscell_12_8">-</td><td class="row-cell sep-region" id="tscell_12_9">-</td><td class="row-cell" id="tscell_12_10">-</td><td class="row-cell" id="tscell_12_11">-</td></tr></tbody>
+    </table>
+  </div>
+  <div class="heatmap-legend">
+    <span>红：地方债收益率高于国债</span>
+    <div class="heatmap-gradient"></div>
+    <span>绿：地方债收益率低于国债</span>
+  </div>
+  <div style="text-align:center;font-size:11px;color:#94a3b8;margin-top:8px">利差 = (地方债收益率 - 国债收益率) × 100，单位 BP。一般债仅显示含1-10年期限的利差。</div>
+</div>
+<div class="cust-section">
+  <div class="cust-title">自定义国债利差分析</div>
+  <div class="cust-sub">自选两个品种与期限（含国债基准），查看利差历史走势及统计</div>
+  <div class="cust-controls">
+    <div class="cust-group">
+      <label>品种 1</label>
+      <select id="ctsType1" class="cust-select">
+<option value="一线地区_一般债_2025年8月7日前" selected>F01</option>
+<option value="一线地区_专项债_2025年8月7日前">F02</option>
+<option value="二线地区_一般债_2025年8月7日前">S01</option>
+<option value="二线地区_专项债_2025年8月7日前">S02</option>
+<option value="三线地区_一般债_2025年8月7日前">T01</option>
+<option value="三线地区_专项债_2025年8月7日前">T02</option>
+<option value="一线地区_一般债_2025年8月7日后">NF01</option>
+<option value="一线地区_专项债_2025年8月7日后">NF02</option>
+<option value="二线地区_一般债_2025年8月7日后">NS01</option>
+<option value="二线地区_专项债_2025年8月7日后">NS02</option>
+<option value="三线地区_一般债_2025年8月7日后">NT01</option>
+<option value="三线地区_专项债_2025年8月7日后">NT02</option>
+<option value="国债">国债</option>
+      </select>
+    </div>
+    <div class="cust-group">
+      <label>期限 1</label>
+      <select id="ctsMat1" class="cust-select">
+<option value="1">1年</option>
+<option value="2">2年</option>
+<option value="3">3年</option>
+<option value="4">4年</option>
+<option value="5">5年</option>
+<option value="6">6年</option>
+<option value="7">7年</option>
+<option value="8">8年</option>
+<option value="9">9年</option>
+<option value="10" selected>10年</option>
+<option value="15">15年</option>
+<option value="20">20年</option>
+<option value="30">30年</option>
+      </select>
+    </div>
+    <span class="cust-vs">−</span>
+    <div class="cust-group">
+      <label>品种 2</label>
+      <select id="ctsType2" class="cust-select">
+<option value="一线地区_一般债_2025年8月7日前">F01</option>
+<option value="一线地区_专项债_2025年8月7日前">F02</option>
+<option value="二线地区_一般债_2025年8月7日前">S01</option>
+<option value="二线地区_专项债_2025年8月7日前">S02</option>
+<option value="三线地区_一般债_2025年8月7日前">T01</option>
+<option value="三线地区_专项债_2025年8月7日前">T02</option>
+<option value="一线地区_一般债_2025年8月7日后">NF01</option>
+<option value="一线地区_专项债_2025年8月7日后">NF02</option>
+<option value="二线地区_一般债_2025年8月7日后">NS01</option>
+<option value="二线地区_专项债_2025年8月7日后">NS02</option>
+<option value="三线地区_一般债_2025年8月7日后">NT01</option>
+<option value="三线地区_专项债_2025年8月7日后">NT02</option>
+<option value="国债" selected>国债</option>
+      </select>
+    </div>
+    <div class="cust-group">
+      <label>期限 2</label>
+      <select id="ctsMat2" class="cust-select">
+<option value="1">1年</option>
+<option value="2">2年</option>
+<option value="3">3年</option>
+<option value="4">4年</option>
+<option value="5" selected>5年</option>
+<option value="6">6年</option>
+<option value="7">7年</option>
+<option value="8">8年</option>
+<option value="9">9年</option>
+<option value="10">10年</option>
+<option value="15">15年</option>
+<option value="20">20年</option>
+<option value="30">30年</option>
+      </select>
+    </div>
+    <div class="cust-group">
+      <label>起始日期</label>
+      <input type="date" id="ctsDateFrom" class="cust-input" value="2024-09-10" min="2024-09-10" max="2026-06-05">
+    </div>
+    <div class="cust-group">
+      <label>结束日期</label>
+      <input type="date" id="ctsDateTo" class="cust-input" value="2026-06-05" min="2024-09-10" max="2026-06-05">
+    </div>
+    <button class="cust-btn" onclick="refreshCustomTsSpread()">更新分析</button>
+  </div>
+  <div class="cust-chart-wrap"><canvas id="ctsChart"></canvas></div>
+  <div class="cust-stats" id="ctsStats">
+    <div class="cust-stat"><div class="cust-stat-val">--</div><div class="cust-stat-label">最大值</div></div>
+    <div class="cust-stat"><div class="cust-stat-val">--</div><div class="cust-stat-label">最小值</div></div>
+    <div class="cust-stat"><div class="cust-stat-val">--</div><div class="cust-stat-label">平均值</div></div>
+    <div class="cust-stat"><div class="cust-stat-val">--</div><div class="cust-stat-label">中位数</div></div>
+    <div class="cust-stat"><div class="cust-stat-val">--</div><div class="cust-stat-label">当前值</div><div class="cust-stat-date"></div></div>
+  </div>
+</div>
+</div>
+<script>
+var AVAILABLE_DATES=["2024-09-10", "2024-09-11", "2024-09-12", "2024-09-13", "2024-09-14", "2024-09-18", "2024-09-19", "2024-09-20", "2024-09-23", "2024-09-24", "2024-09-25", "2024-09-26", "2024-09-27", "2024-09-29", "2024-09-30", "2024-10-08", "2024-10-09", "2024-10-10", "2024-10-11", "2024-10-12", "2024-10-14", "2024-10-15", "2024-10-16", "2024-10-17", "2024-10-18", "2024-10-21", "2024-10-22", "2024-10-23", "2024-10-24", "2024-10-25", "2024-10-28", "2024-10-29", "2024-10-30", "2024-10-31", "2024-11-01", "2024-11-04", "2024-11-05", "2024-11-06", "2024-11-07", "2024-11-08", "2024-11-11", "2024-11-12", "2024-11-13", "2024-11-14", "2024-11-15", "2024-11-18", "2024-11-19", "2024-11-20", "2024-11-21", "2024-11-22", "2024-11-25", "2024-11-26", "2024-11-27", "2024-11-28", "2024-11-29", "2024-12-02", "2024-12-03", "2024-12-04", "2024-12-05", "2024-12-06", "2024-12-09", "2024-12-10", "2024-12-11", "2024-12-12", "2024-12-13", "2024-12-16", "2024-12-17", "2024-12-18", "2024-12-19", "2024-12-20", "2024-12-23", "2024-12-24", "2024-12-25", "2024-12-26", "2024-12-27", "2024-12-30", "2024-12-31", "2025-01-02", "2025-01-03", "2025-01-06", "2025-01-07", "2025-01-08", "2025-01-09", "2025-01-10", "2025-01-13", "2025-01-14", "2025-01-15", "2025-01-16", "2025-01-17", "2025-01-20", "2025-01-21", "2025-01-22", "2025-01-23", "2025-01-24", "2025-01-26", "2025-01-27", "2025-02-05", "2025-02-06", "2025-02-07", "2025-02-08", "2025-02-10", "2025-02-11", "2025-02-12", "2025-02-13", "2025-02-14", "2025-02-17", "2025-02-18", "2025-02-19", "2025-02-20", "2025-02-21", "2025-02-24", "2025-02-25", "2025-02-26", "2025-02-27", "2025-02-28", "2025-03-03", "2025-03-04", "2025-03-05", "2025-03-06", "2025-03-07", "2025-03-10", "2025-03-11", "2025-03-12", "2025-03-13", "2025-03-14", "2025-03-17", "2025-03-18", "2025-03-19", "2025-03-20", "2025-03-21", "2025-03-24", "2025-03-25", "2025-03-26", "2025-03-27", "2025-03-28", "2025-03-31", "2025-04-01", "2025-04-02", "2025-04-03", "2025-04-07", "2025-04-08", "2025-04-09", "2025-04-10", "2025-04-11", "2025-04-14", "2025-04-15", "2025-04-16", "2025-04-17", "2025-04-18", "2025-04-21", "2025-04-22", "2025-04-23", "2025-04-24", "2025-04-25", "2025-04-27", "2025-04-28", "2025-04-29", "2025-04-30", "2025-05-06", "2025-05-07", "2025-05-08", "2025-05-09", "2025-05-12", "2025-05-13", "2025-05-14", "2025-05-15", "2025-05-16", "2025-05-19", "2025-05-20", "2025-05-21", "2025-05-22", "2025-05-23", "2025-05-26", "2025-05-27", "2025-05-28", "2025-05-29", "2025-05-30", "2025-06-03", "2025-06-04", "2025-06-05", "2025-06-06", "2025-06-09", "2025-06-10", "2025-06-11", "2025-06-12", "2025-06-13", "2025-06-16", "2025-06-17", "2025-06-18", "2025-06-19", "2025-06-20", "2025-06-23", "2025-06-24", "2025-06-25", "2025-06-26", "2025-06-27", "2025-06-30", "2025-07-01", "2025-07-02", "2025-07-03", "2025-07-04", "2025-07-07", "2025-07-08", "2025-07-09", "2025-07-10", "2025-07-11", "2025-07-14", "2025-07-15", "2025-07-16", "2025-07-17", "2025-07-18", "2025-07-21", "2025-07-22", "2025-07-23", "2025-07-24", "2025-07-25", "2025-07-28", "2025-07-29", "2025-07-30", "2025-07-31", "2025-08-01", "2025-08-04", "2025-08-05", "2025-08-06", "2025-08-07", "2025-08-08", "2025-08-11", "2025-08-12", "2025-08-13", "2025-08-14", "2025-08-15", "2025-08-18", "2025-08-19", "2025-08-20", "2025-08-21", "2025-08-22", "2025-08-25", "2025-08-26", "2025-08-27", "2025-08-28", "2025-08-29", "2025-09-01", "2025-09-02", "2025-09-03", "2025-09-04", "2025-09-05", "2025-09-08", "2025-09-09", "2025-09-10", "2025-09-11", "2025-09-12", "2025-09-15", "2025-09-16", "2025-09-17", "2025-09-18", "2025-09-19", "2025-09-22", "2025-09-23", "2025-09-24", "2025-09-25", "2025-09-26", "2025-09-28", "2025-09-29", "2025-09-30", "2025-10-09", "2025-10-10", "2025-10-11", "2025-10-13", "2025-10-14", "2025-10-15", "2025-10-16", "2025-10-17", "2025-10-20", "2025-10-21", "2025-10-22", "2025-10-23", "2025-10-24", "2025-10-27", "2025-10-28", "2025-10-29", "2025-10-30", "2025-10-31", "2025-11-03", "2025-11-04", "2025-11-05", "2025-11-06", "2025-11-07", "2025-11-10", "2025-11-11", "2025-11-12", "2025-11-13", "2025-11-14", "2025-11-17", "2025-11-18", "2025-11-19", "2025-11-20", "2025-11-21", "2025-11-24", "2025-11-25", "2025-11-26", "2025-11-27", "2025-11-28", "2025-12-01", "2025-12-02", "2025-12-03", "2025-12-04", "2025-12-05", "2025-12-08", "2025-12-09", "2025-12-10", "2025-12-11", "2025-12-12", "2025-12-15", "2025-12-16", "2025-12-17", "2025-12-18", "2025-12-19", "2025-12-22", "2025-12-23", "2025-12-24", "2025-12-25", "2025-12-26", "2025-12-29", "2025-12-30", "2025-12-31", "2026-01-04", "2026-01-05", "2026-01-06", "2026-01-07", "2026-01-08", "2026-01-09", "2026-01-12", "2026-01-13", "2026-01-14", "2026-01-15", "2026-01-16", "2026-01-19", "2026-01-20", "2026-01-21", "2026-01-22", "2026-01-23", "2026-01-26", "2026-01-27", "2026-01-28", "2026-01-29", "2026-01-30", "2026-02-02", "2026-02-03", "2026-02-04", "2026-02-05", "2026-02-06", "2026-02-09", "2026-02-10", "2026-02-11", "2026-02-12", "2026-02-13", "2026-02-14", "2026-02-24", "2026-02-25", "2026-02-26", "2026-02-27", "2026-02-28", "2026-03-02", "2026-03-03", "2026-03-04", "2026-03-05", "2026-03-06", "2026-03-09", "2026-03-10", "2026-03-11", "2026-03-12", "2026-03-13", "2026-03-16", "2026-03-17", "2026-03-18", "2026-03-19", "2026-03-20", "2026-03-23", "2026-03-24", "2026-03-25", "2026-03-26", "2026-03-27", "2026-03-30", "2026-03-31", "2026-04-01", "2026-04-02", "2026-04-03", "2026-04-07", "2026-04-08", "2026-04-09", "2026-04-10", "2026-04-13", "2026-04-14", "2026-04-15", "2026-04-16", "2026-04-17", "2026-04-20", "2026-04-21", "2026-04-22", "2026-04-23", "2026-04-24", "2026-04-27", "2026-04-28", "2026-04-29", "2026-04-30", "2026-05-06", "2026-05-07", "2026-05-08", "2026-05-09", "2026-05-11", "2026-05-12", "2026-05-13", "2026-05-14", "2026-05-15", "2026-05-18", "2026-05-19", "2026-05-20", "2026-05-21", "2026-05-22", "2026-05-25", "2026-05-26", "2026-05-27", "2026-05-28", "2026-05-29", "2026-06-01", "2026-06-02", "2026-06-03", "2026-06-04", "2026-06-05"];
+var CURRENT_DATE="2026-06-05";
+var COMPARE_KEYS=["一线地区_一般债_2025年8月7日前", "一线地区_专项债_2025年8月7日前", "二线地区_一般债_2025年8月7日前", "二线地区_专项债_2025年8月7日前", "三线地区_一般债_2025年8月7日前", "三线地区_专项债_2025年8月7日前", "一线地区_一般债_2025年8月7日后", "一线地区_专项债_2025年8月7日后", "二线地区_一般债_2025年8月7日后", "二线地区_专项债_2025年8月7日后", "三线地区_一般债_2025年8月7日后", "三线地区_专项债_2025年8月7日后"];
+var COMPARE_LABELS=["F01", "F02", "S01", "S02", "T01", "T02", "NF01", "NF02", "NS01", "NS02", "NT01", "NT02"];
+var COMPARE_IS_ZX=[false, true, false, true, false, true, false, true, false, true, false, true];
+var TS_SPREAD_MATS=[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 15, 20, 30];
+var TS_SPREAD_LABELS=["1Y", "2Y", "3Y", "4Y", "5Y", "6Y", "7Y", "8Y", "9Y", "10Y", "15Y", "20Y", "30Y"];
+var CUSTOM_TS_LABELS=["F01", "F02", "S01", "S02", "T01", "T02", "NF01", "NF02", "NS01", "NS02", "NT01", "NT02", "国债"];
+var CUSTOM_TS_KEYS=["一线地区_一般债_2025年8月7日前", "一线地区_专项债_2025年8月7日前", "二线地区_一般债_2025年8月7日前", "二线地区_专项债_2025年8月7日前", "三线地区_一般债_2025年8月7日前", "三线地区_专项债_2025年8月7日前", "一线地区_一般债_2025年8月7日后", "一线地区_专项债_2025年8月7日后", "二线地区_一般债_2025年8月7日后", "二线地区_专项债_2025年8月7日后", "三线地区_一般债_2025年8月7日后", "三线地区_专项债_2025年8月7日后", "国债"];
+
+function getYieldAt(curves, key, targetMat) {
+  var curve = curves[key];
+  if(!curve || curve.length===0) return null;
+  var best=curve[0], bestDist=Math.abs(curve[0].x-targetMat);
+  for(var i=1;i<curve.length;i++){
+    var d=Math.abs(curve[i].x-targetMat);
+    if(d<bestDist){best=curve[i];bestDist=d;}
+  }
+  return best.y;
+}
+
+// 计算 value 在排好序的 arr 中的分位数 (0~100)
+function calcPercentile(sortedArr, value) {
+  if(!sortedArr || sortedArr.length===0) return null;
+  var n=sortedArr.length;
+  var cnt=0;
+  for(var i=0;i<n;i++){ if(sortedArr[i]<=value) cnt++; }
+  return Math.round(cnt/n*100);
+}
+
+// 构建历史国债利差矩阵：hist[si][ki] = 已排序数值数组
+function buildHistTsSpread(dateFrom, dateTo) {
+  var hist=[];
+  for(var si=0;si<TS_SPREAD_MATS.length;si++){
+    var row=[];
+    for(var ki=0;ki<COMPARE_KEYS.length;ki++) row.push([]);
+    hist.push(row);
+  }
+  for(var di=0;di<AVAILABLE_DATES.length;di++){
+    var d=AVAILABLE_DATES[di];
+    if(d<dateFrom) continue;
+    if(d>dateTo) break;
+    var bank=ALL_DATES[d];
+    if(!bank) continue;
+    var crv=bank.curves||{};
+    for(var si=0;si<TS_SPREAD_MATS.length;si++){
+      var mat=TS_SPREAD_MATS[si];
+      var tsyY=getYieldAt(crv,"国债",mat);
+      for(var ki=0;ki<COMPARE_KEYS.length;ki++){
+        var isZx=COMPARE_IS_ZX[ki];
+        if(mat>10 && !isZx) continue;
+        var yL=getYieldAt(crv,COMPARE_KEYS[ki],mat);
+        if(yL!==null && tsyY!==null && !isNaN(yL) && !isNaN(tsyY)){
+          hist[si][ki].push((yL-tsyY)*100);
+        }
+      }
+    }
+  }
+  for(var si=0;si<TS_SPREAD_MATS.length;si++){
+    for(var ki=0;ki<COMPARE_KEYS.length;ki++){
+      hist[si][ki].sort(function(a,b){return a-b;});
+    }
+  }
+  // 计算每个单元格的平均值
+  var avg=[];
+  for(var si=0;si<TS_SPREAD_MATS.length;si++){
+    var row=[];
+    for(var ki=0;ki<COMPARE_KEYS.length;ki++){
+      var arr=hist[si][ki];
+      if(arr.length>0){
+        var sum=0; for(var j=0;j<arr.length;j++) sum+=arr[j];
+        row.push(sum/arr.length);
+      } else { row.push(null); }
+    }
+    avg.push(row);
+  }
+  return {hist:hist, avg:avg};
+}
+
+function refreshTsSpread() {
+  var d=document.getElementById("dateInput").value;
+  var bank=ALL_DATES[d];
+  var crv=(bank&&bank.curves)||{};
+
+  // 分位数参考期间
+  var pfrom=document.getElementById("pDateFrom").value;
+  var pto=document.getElementById("pDateTo").value;
+  var showPct=(pfrom && pto && pfrom<=pto);
+  var buildResult=showPct?buildHistTsSpread(pfrom,pto):null;
+  var hist=buildResult?buildResult.hist:null;
+  var histAvg=buildResult?buildResult.avg:null;
+
+  var spreadVals=[], allAbs=[];
+
+  for(var si=0;si<TS_SPREAD_MATS.length;si++){
+    var mat=TS_SPREAD_MATS[si];
+    var tsyY=getYieldAt(crv,"国债",mat);
+    var row=[];
+    for(var ki=0;ki<COMPARE_KEYS.length;ki++){
+      var isZx=COMPARE_IS_ZX[ki];
+      if(mat>10 && !isZx){
+        row.push(null);
+      } else {
+        var yL=getYieldAt(crv,COMPARE_KEYS[ki],mat);
+        var s=null;
+        if(yL!==null && tsyY!==null && !isNaN(yL) && !isNaN(tsyY)){
+          s=(yL-tsyY)*100;
+        }
+        row.push(s);
+        if(s!==null) allAbs.push(Math.abs(s));
+      }
+    }
+    spreadVals.push(row);
+  }
+
+  var maxAbs=0;
+  if(allAbs.length>0){
+    allAbs.sort(function(a,b){return b-a;});
+    var p95idx=Math.max(0,Math.floor(allAbs.length*0.05));
+    maxAbs=allAbs[p95idx]||1;
+  }
+  maxAbs=Math.max(maxAbs,1);
+
+  for(var si=0;si<TS_SPREAD_MATS.length;si++){
+    for(var ki=0;ki<COMPARE_KEYS.length;ki++){
+      var cell=document.getElementById("tscell_"+si+"_"+ki);
+      if(!cell) continue;
+      var s=spreadVals[si][ki];
+      if(s===null){
+        cell.textContent="-";
+        cell.style.background="#f8fafc";
+        cell.style.color="#94a3b8";
+        cell.className="";
+      } else {
+        var absRel=Math.min(1,Math.abs(s)/maxAbs);
+        var r2,g2,b2;
+        var pct=null, avgVal=null;
+        if(showPct && hist){
+          pct=calcPercentile(hist[si][ki], s);
+          if(histAvg) avgVal=histAvg[si][ki];
+        }
+        // 始终使用绿白红三色（利差<0=绿, =0=白, >0=红），与分位数无关
+        if(Math.abs(s)<0.005){
+          r2=255;g2=255;b2=255;
+          cell.style.color="#94a3b8";
+          cell.className="zero-cell";
+        } else if(s>0){
+          r2=Math.round(255-(255-200)*absRel);
+          g2=Math.round(255-(255-30)*absRel);
+          b2=Math.round(255-(255-30)*absRel);
+          cell.style.color=absRel>0.55?"#fff":"#1e293b";
+          cell.className="";
+        } else {
+          r2=Math.round(255-(255-20)*absRel);
+          g2=Math.round(255-(255-160)*absRel);
+          b2=Math.round(255-(255-20)*absRel);
+          cell.style.color=absRel>0.55?"#fff":"#1e293b";
+          cell.className="";
+        }
+        cell.style.background="rgb("+r2+","+g2+","+b2+")";
+        var sign=s>0?"+":"";
+        var html='<span class="hm-value">'+sign+s.toFixed(2)+'</span>';
+        if(pct!==null){
+          html+='<br><span class="hm-pct">'+pct+'% '+(avgVal!==null?avgVal.toFixed(2):'--')+'</span>';
+        }
+        cell.innerHTML=html;
+      }
+    }
+  }
+  var el=document.getElementById("dateUpdated");
+  if(el) el.textContent="当前数据："+d;
+  var mx=document.getElementById("maxAbs");
+  if(mx) mx.textContent="单位: BP | 色阶范围: ±"+maxAbs.toFixed(1)+" BP";
+  var pi=document.getElementById("pctInfo");
+  if(pi){
+    if(showPct) pi.textContent="分位数参考："+pfrom+" ~ "+pto;
+    else pi.textContent="未设置分位数参考期间";
+  }
+}
+
+(function(){
+  var sel=document.getElementById("dateInput");
+  if(sel){
+    sel.addEventListener("change",function(){ refreshTsSpread(); });
+  }
+  var pf=document.getElementById("pDateFrom");
+  var pt=document.getElementById("pDateTo");
+  if(pf) pf.addEventListener("change",function(){ refreshTsSpread(); });
+  if(pt) pt.addEventListener("change",function(){ refreshTsSpread(); });
+  for(var i=AVAILABLE_DATES.length-1;i>=0;i--){
+    if(ALL_DATES[AVAILABLE_DATES[i]]){ document.getElementById("dateInput").value=AVAILABLE_DATES[i]; break; }
+  }
+  refreshTsSpread();
+})();
+
+
+var ctsChart=null;
+
+function getY2(curves, key, targetMat) {
+  var curve = curves[key];
+  if(!curve || curve.length===0) return null;
+  var best=curve[0], bestDist=Math.abs(curve[0].x-targetMat);
+  for(var i=1;i<curve.length;i++){
+    var d=Math.abs(curve[i].x-targetMat);
+    if(d<bestDist){best=curve[i];bestDist=d;}
+  }
+  return best.y;
+}
+
+function refreshCustomTsSpread() {
+  var type1=document.getElementById('ctsType1').value;
+  var type2=document.getElementById('ctsType2').value;
+  var mat1=parseFloat(document.getElementById('ctsMat1').value);
+  var mat2=parseFloat(document.getElementById('ctsMat2').value);
+  var dateFrom=document.getElementById('ctsDateFrom').value;
+  var dateTo=document.getElementById('ctsDateTo').value;
+
+  if(!type1 || !type2 || isNaN(mat1) || isNaN(mat2)) return;
+
+  var datesInRange=[];
+  for(var i=0;i<AVAILABLE_DATES.length;i++){
+    var d=AVAILABLE_DATES[i];
+    if(d<dateFrom) continue;
+    if(d>dateTo) break;
+    if(ALL_DATES[d]) datesInRange.push(d);
+  }
+  if(datesInRange.length<1){ alert('选定日期范围内无有效数据'); return; }
+
+  var label1=document.getElementById('ctsType1').selectedOptions[0].text;
+  var label2=document.getElementById('ctsType2').selectedOptions[0].text;
+  var spreadLabel=label1+' '+mat1+'Y - '+label2+' '+mat2+'Y';
+
+  var pts=[], vals=[];
+  for(var i=0;i<datesInRange.length;i++){
+    var d=datesInRange[i];
+    var bank=ALL_DATES[d];
+    if(!bank) continue;
+    var crv=bank.curves||{};
+    var y1=getY2(crv,type1,mat1);
+    var y2=getY2(crv,type2,mat2);
+    if(y1!==null && y2!==null && !isNaN(y1) && !isNaN(y2)){
+      var s=(y1-y2)*100;
+      pts.push({x:d, y:s});
+      vals.push(s);
+    }
+  }
+  if(vals.length<1){ alert('无有效利差数据，请检查品种/期限选择'); return; }
+
+  vals.sort(function(a,b){return a-b;});
+  var max=vals[vals.length-1];
+  var min=vals[0];
+  var sum=0; for(var i=0;i<vals.length;i++) sum+=vals[i];
+  var avg=sum/vals.length;
+  var mid=vals[Math.floor(vals.length/2)];
+  var cur=pts.length>0?pts[pts.length-1].y:null;
+
+  var statsEl=document.getElementById('ctsStats').children;
+  function setStat(el,val,isCur){
+    var vEl=el.querySelector('.cust-stat-val');
+    var dEl=el.querySelector('.cust-stat-date');
+    vEl.textContent=(val!==null&&val!==undefined)?val.toFixed(2):'--';
+    vEl.className='cust-stat-val'+(val!==null?(val>0?' red':' green'):'');
+    if(dEl) dEl.textContent=isCur?(pts.length>0?pts[pts.length-1].x:''):'';
+  }
+  setStat(statsEl[0],max,false);
+  setStat(statsEl[1],min,false);
+  setStat(statsEl[2],avg,false);
+  setStat(statsEl[3],mid,false);
+  setStat(statsEl[4],cur,true);
+
+  var ctx=document.getElementById('ctsChart').getContext('2d');
+  if(ctsChart) ctsChart.destroy();
+  ctsChart=new Chart(ctx,{
+    type:'line',
+    data:{
+      datasets:[{
+        label:spreadLabel,
+        data:pts,
+        borderColor:'#dc2626',
+        backgroundColor:'rgba(220,38,38,0.08)',
+        borderWidth:2,
+        pointRadius:0,
+        pointHoverRadius:3,
+        tension:0.1,
+        fill:true
+      }]
+    },
+    options:{
+      responsive:true, maintainAspectRatio:false,
+      interaction:{mode:'index',intersect:false},
+      plugins:{
+        legend:{display:true,position:'top',labels:{font:{size:11}}},
+        tooltip:{
+          callbacks:{
+            label:function(ctx){ return ctx.dataset.label+': '+ctx.parsed.y.toFixed(2)+' BP'; }
+          }
+        }
+      },
+      scales:{
+        x:{
+          type:'category',
+          labels:pts.map(function(p){return p.x;}),
+          title:{display:true,text:'日期',font:{size:11}},
+          ticks:{maxRotation:45,font:{size:9},autoSkip:true,maxTicksLimit:20}
+        },
+        y:{
+          title:{display:true,text:'利差 (BP)',font:{size:11}},
+          grid:{color:function(ctx2){
+            return ctx2.tick.value===0?'rgba(0,0,0,0.15)':'rgba(0,0,0,0.05)';
+          },lineWidth:function(ctx2){
+            return ctx2.tick.value===0?1.5:0.5;
+          }}
+        }
+      }
+    }
+  });
+}
+
+</script>
+</body>
+</html>

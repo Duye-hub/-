@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>地方政府债 — 骑乘收益曲线分析</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script src="data.js"></script>
+<style>
+
+* {margin:0; padding:0; box-sizing:border-box}
+body {font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Noto Sans SC",sans-serif; background:#f1f5f9; color:#1e293b; padding:20px}
+.wrap {max-width:1400px; margin:0 auto}
+h1 {font-size:22px; font-weight:700; color:#0f172a; margin-bottom:2px}
+.sub {font-size:12px; color:#64748b; margin-bottom:14px}
+.nav {display:flex; gap:6px; margin-bottom:18px; border-bottom:2px solid #e2e8f0; padding-bottom:10px}
+.nav a {padding:7px 16px; border-radius:6px 6px 0 0; font-size:13px; font-weight:500; color:#64748b; text-decoration:none; transition:all .15s}
+.nav a:hover {background:#e2e8f0; color:#0f172a}
+.nav a.active {background:#2563eb; color:#fff}
+.section {background:#fff; border-radius:10px; padding:18px 20px; margin-bottom:20px; box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.section-title {font-size:15px; font-weight:700; color:#1e293b; margin-bottom:12px; padding-bottom:8px; border-bottom:1px solid #f1f5f9}
+.grid {display:grid; grid-template-columns:repeat(2,1fr); gap:16px}
+@media(max-width:960px){.grid{grid-template-columns:1fr}}
+.card {background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:12px}
+.card-title {font-size:12px; font-weight:600; color:#475569; margin-bottom:8px}
+.card-canvas {height:260px}
+.legend {display:flex; flex-wrap:wrap; gap:10px; margin-top:8px; font-size:11px; color:#64748b}
+.l-item {display:flex; align-items:center; gap:4px; cursor:pointer; padding:2px 6px; border-radius:4px; transition:all .15s}
+.l-item:hover {background:#f1f5f9}
+.l-item.hidden {opacity:0.35}
+.l-dot {width:10px; height:3px; border-radius:2px}
+.l-dot.dash {height:0; border-top:2px dashed #666}
+.date-bar {display:flex; align-items:center; gap:10px; margin-bottom:14px; flex-wrap:wrap}
+.date-label {font-size:13px; color:#475569; font-weight:500}
+.date-input {padding:5px 10px; border:1px solid #cbd5e1; border-radius:6px; font-size:13px; color:#1e293b; background:#fff}
+.date-input:focus {outline:none; border-color:#2563eb; box-shadow:0 0 0 2px rgba(37,99,235,.18)}
+.date-updated {font-size:11px; color:#94a3b8; margin-left:4px}
+.date-arrow {font-size:15px; color:#94a3b8; font-weight:700}
+
+/* Heatmap styles */
+.heatmap-outer {width:100%; overflow-x:auto; border:1px solid #e2e8f0; border-radius:8px; background:#fff}
+.heatmap-table {border-collapse:separate; border-spacing:0; width:100%; min-width:1100px; font-size:11px}
+.heatmap-table th,.heatmap-table td {padding:4px 5px; text-align:center; border:1px solid #e2e8f0}
+.heatmap-table thead th {background:#f1f5f9; font-weight:600; font-size:10px; color:#475569}
+.heatmap-table th.row-header {min-width:48px; text-align:right; font-weight:700; color:#64748b; font-size:12px; padding:3px 6px; background:#f8fafc}
+.heatmap-table thead th.period-header {font-size:12px; color:#1e293b; letter-spacing:0.5px; padding:5px 4px}
+.heatmap-table thead th.col-header {font-size:10px; padding:5px 3px; line-height:1.3; min-width:62px}
+.heatmap-table td {min-width:62px; font-variant-numeric:tabular-nums; font-size:11px; padding:3px 4px; transition:all 0.15s}
+.heatmap-table td:hover {outline:2px solid #2563eb; outline-offset:-2px; z-index:2; position:relative}
+.heatmap-table .zero-cell {color:#94a3b8}
+.heatmap-table .sep-region {border-right:2px solid #cbd5e1 !important}
+.heatmap-table .sep-period {border-right:3px solid #64748b !important}
+.heatmap-table tr.mat-int-row {background:rgba(241,245,249,0.6)}
+.heatmap-table tr.mat-int-row th.row-header {font-weight:800; color:#334155; font-size:13px}
+.heatmap-table thead th.bg-yx {background:#eff6ff}
+.heatmap-table thead th.bg-ex {background:#fff7ed}
+.heatmap-table thead th.bg-sx {background:#ecfdf5}
+.heatmap-legend {display:flex; align-items:center; justify-content:center; gap:10px; margin-top:14px; font-size:12px; color:#64748b}
+.heatmap-gradient {width:200px; height:16px; border-radius:4px; border:1px solid #e2e8f0; background:linear-gradient(to right,#16a34a 0%,#dcfce7 40%,#fff 50%,#fef2f2 60%,#dc2626 100%)}
+.hm-value {font-weight:700; font-variant-numeric:tabular-nums}
+.hm-pct {font-size:9px; font-weight:600; opacity:0.82; font-variant-numeric:tabular-nums; letter-spacing:0.3px}
+.pct-bar {display:flex; align-items:center; gap:10px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:8px 14px; margin-bottom:10px; flex-wrap:wrap}
+.pct-bar label {font-size:11px; color:#64748b; white-space:nowrap}
+.pct-bar input[type=date] {font-size:11px; border:1px solid #cbd5e1; border-radius:5px; padding:3px 7px; color:#1e293b; background:#fff}
+.pct-bar span#pctInfo {font-size:11px; color:#94a3b8; margin-left:4px}
+.pct-legend {display:flex; gap:14px; align-items:center; font-size:10px; color:#64748b; margin-left:auto}
+.pct-legend-item {display:flex; align-items:center; gap:4px}
+.pct-swatch {width:14px; height:14px; border-radius:3px; border:1px solid rgba(0,0,0,.1)}
+
+/* Custom spread analysis */
+.cust-section {background:#fff; border-radius:10px; padding:20px 24px; margin-bottom:20px; box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.cust-title {font-size:15px; font-weight:700; color:#1e293b; margin-bottom:6px; padding-bottom:8px; border-bottom:1px solid #f1f5f9}
+.cust-sub {font-size:11px; color:#94a3b8; margin-bottom:16px}
+.cust-controls {display:flex; flex-wrap:wrap; gap:12px; align-items:flex-end; margin-bottom:16px}
+.cust-group {display:flex; flex-direction:column; gap:3px}
+.cust-group label {font-size:11px; color:#64748b; font-weight:500; white-space:nowrap}
+.cust-select, .cust-input {padding:6px 10px; border:1px solid #cbd5e1; border-radius:6px; font-size:12px; color:#1e293b; background:#fff; min-width:120px}
+.cust-select:focus, .cust-input:focus {outline:none; border-color:#2563eb; box-shadow:0 0 0 2px rgba(37,99,235,.15)}
+.cust-btn {padding:7px 20px; background:#2563eb; color:#fff; border:none; border-radius:6px; font-size:12px; font-weight:600; cursor:pointer; transition:all .15s; white-space:nowrap}
+.cust-btn:hover {background:#1d4ed8; transform:translateY(-1px)}
+.cust-chart-wrap {height:320px; margin:12px 0 20px}
+.cust-stats {display:flex; flex-wrap:wrap; gap:10px}
+.cust-stat {flex:1; min-width:100px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:10px 14px; text-align:center}
+.cust-stat-val {font-size:18px; font-weight:700; color:#1e293b; font-variant-numeric:tabular-nums}
+.cust-stat-val.red {color:#dc2626}
+.cust-stat-val.green {color:#059669}
+.cust-stat-label {font-size:11px; color:#64748b; margin-top:2px}
+.cust-stat-date {font-size:10px; color:#94a3b8}
+.cust-vs {font-size:16px; color:#94a3b8; font-weight:700; align-self:center; margin:0 2px; padding-bottom:14px}
+
+/* Daily analysis page */
+.db-group {display:flex; flex-direction:column; gap:2px}
+.db-group label {font-size:11px; color:#64748b; font-weight:500}
+.db-input {padding:5px 8px; border:1px solid #cbd5e1; border-radius:5px; font-size:12px; color:#1e293b; background:#fff}
+.db-input:focus {outline:none; border-color:#2563eb}
+.da-table-wrap {width:100%; overflow-x:auto; border:1px solid #e2e8f0; border-radius:8px; background:#fff; margin-bottom:12px}
+.da-table {border-collapse:separate; border-spacing:0; width:100%; min-width:1400px; font-size:11px}
+.da-table th,.da-table td {padding:3px 4px; text-align:center; border:1px solid #e2e8f0}
+.da-table thead th {background:#f1f5f9; font-weight:600; font-size:10px; color:#475569; padding:6px 3px}
+.da-mat {font-weight:700; color:#64748b; font-size:12px; padding:3px 6px!important; background:#f8fafc; min-width:40px}
+.da-pos {color:#dc2626; font-weight:600; font-size:10px}
+.da-neg {color:#059669; font-weight:600; font-size:10px}
+.da-legend {display:flex; gap:16px; align-items:center; font-size:10px; color:#64748b; margin-bottom:16px; flex-wrap:wrap}
+.da-legend-item {display:flex; align-items:center; gap:4px}
+.da-swatch {width:14px; height:14px; border-radius:3px; border:1px solid rgba(0,0,0,.1); display:inline-block}
+.da-pct-pos {color:#dc2626; font-weight:600; font-size:10px}
+.da-pct-neg {color:#059669; font-weight:600; font-size:10px}
+.da-value-section {background:#fff; border-radius:10px; padding:18px 20px; margin-bottom:20px; box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.da-value-title {font-size:15px; font-weight:700; color:#1e293b; margin-bottom:12px; padding-bottom:8px; border-bottom:1px solid #f1f5f9}
+
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>地方政府债 — 骑乘收益曲线分析</h1>
+<div class="sub">数据来源：银行间债券市场&nbsp;|&nbsp; 步长：0.2年(1-10Y) / 0.5年(10-20Y)&nbsp;|&nbsp; 分地区：一线(F)/二线(S)/三线(T)</div>
+<div class="date-bar">
+  <span class="date-label">数据日期：</span>
+  <input type="date" id="dateInput" class="date-input" value="2026-06-05" min="2024-09-10" max="2026-06-05">
+  <span class="date-updated" id="dateUpdated"></span>
+</div>
+<div class="nav"><a class="" href="local_bond_yield.html">收益率曲线</a><a class="" href="local_bond_compare.html">变化对比</a><a class="" href="local_bond_spread_tsy.html">国债利差</a><a class="" href="local_bond_spread.html">期限利差</a><a class="active" href="local_bond_ride.html">骑乘收益</a></div>
+<div class="section">
+  <div class="section-title">一、骑乘收益 — 一般债（1-10年）</div>
+  <div class="grid">
+<div class="card">
+  <div class="card-title">图表7：免税 — 三类地区一般债骑乘收益</div>
+  <div class="card-canvas"><canvas id="chart_7"></canvas></div>
+  <div class="legend" id="lg_chart_7"><div class="l-item" onclick="toggleDs('chart_7',0)"><span class="l-dot" style="background:#eab308"></span><span>F01</span></div><div class="l-item" onclick="toggleDs('chart_7',1)"><span class="l-dot" style="background:#059669"></span><span>S01</span></div><div class="l-item" onclick="toggleDs('chart_7',2)"><span class="l-dot" style="background:#4b5563"></span><span>T01</span></div></div>
+</div>
+<div class="card">
+  <div class="card-title">图表9：新税 — 三类地区一般债骑乘收益</div>
+  <div class="card-canvas"><canvas id="chart_9"></canvas></div>
+  <div class="legend" id="lg_chart_9"><div class="l-item" onclick="toggleDs('chart_9',0)"><span class="l-dot" style="background:#eab308"></span><span>NF01</span></div><div class="l-item" onclick="toggleDs('chart_9',1)"><span class="l-dot" style="background:#059669"></span><span>NS01</span></div><div class="l-item" onclick="toggleDs('chart_9',2)"><span class="l-dot" style="background:#4b5563"></span><span>NT01</span></div></div>
+</div>
+</div>
+</div>
+<div class="section">
+  <div class="section-title">二、骑乘收益 — 专项债（1-30年）</div>
+  <div class="grid">
+<div class="card">
+  <div class="card-title">图表8：免税 — 三类地区专项债骑乘收益</div>
+  <div class="card-canvas"><canvas id="chart_8"></canvas></div>
+  <div class="legend" id="lg_chart_8"><div class="l-item" onclick="toggleDs('chart_8',0)"><span class="l-dot dash" style="background:repeating-linear-gradient(90deg,#eab308 0,#eab308 6px,transparent 6px,transparent 9px)"></span><span>F02</span></div><div class="l-item" onclick="toggleDs('chart_8',1)"><span class="l-dot dash" style="background:repeating-linear-gradient(90deg,#059669 0,#059669 6px,transparent 6px,transparent 9px)"></span><span>S02</span></div><div class="l-item" onclick="toggleDs('chart_8',2)"><span class="l-dot dash" style="background:repeating-linear-gradient(90deg,#4b5563 0,#4b5563 6px,transparent 6px,transparent 9px)"></span><span>T02</span></div></div>
+</div>
+<div class="card">
+  <div class="card-title">图表10：新税 — 三类地区专项债骑乘收益</div>
+  <div class="card-canvas"><canvas id="chart_10"></canvas></div>
+  <div class="legend" id="lg_chart_10"><div class="l-item" onclick="toggleDs('chart_10',0)"><span class="l-dot dash" style="background:repeating-linear-gradient(90deg,#eab308 0,#eab308 6px,transparent 6px,transparent 9px)"></span><span>NF02</span></div><div class="l-item" onclick="toggleDs('chart_10',1)"><span class="l-dot dash" style="background:repeating-linear-gradient(90deg,#059669 0,#059669 6px,transparent 6px,transparent 9px)"></span><span>NS02</span></div><div class="l-item" onclick="toggleDs('chart_10',2)"><span class="l-dot dash" style="background:repeating-linear-gradient(90deg,#4b5563 0,#4b5563 6px,transparent 6px,transparent 9px)"></span><span>NT02</span></div></div>
+</div>
+</div>
+</div>
+
+</div>
+<script>
+var AVAILABLE_DATES=["2024-09-10", "2024-09-11", "2024-09-12", "2024-09-13", "2024-09-14", "2024-09-18", "2024-09-19", "2024-09-20", "2024-09-23", "2024-09-24", "2024-09-25", "2024-09-26", "2024-09-27", "2024-09-29", "2024-09-30", "2024-10-08", "2024-10-09", "2024-10-10", "2024-10-11", "2024-10-12", "2024-10-14", "2024-10-15", "2024-10-16", "2024-10-17", "2024-10-18", "2024-10-21", "2024-10-22", "2024-10-23", "2024-10-24", "2024-10-25", "2024-10-28", "2024-10-29", "2024-10-30", "2024-10-31", "2024-11-01", "2024-11-04", "2024-11-05", "2024-11-06", "2024-11-07", "2024-11-08", "2024-11-11", "2024-11-12", "2024-11-13", "2024-11-14", "2024-11-15", "2024-11-18", "2024-11-19", "2024-11-20", "2024-11-21", "2024-11-22", "2024-11-25", "2024-11-26", "2024-11-27", "2024-11-28", "2024-11-29", "2024-12-02", "2024-12-03", "2024-12-04", "2024-12-05", "2024-12-06", "2024-12-09", "2024-12-10", "2024-12-11", "2024-12-12", "2024-12-13", "2024-12-16", "2024-12-17", "2024-12-18", "2024-12-19", "2024-12-20", "2024-12-23", "2024-12-24", "2024-12-25", "2024-12-26", "2024-12-27", "2024-12-30", "2024-12-31", "2025-01-02", "2025-01-03", "2025-01-06", "2025-01-07", "2025-01-08", "2025-01-09", "2025-01-10", "2025-01-13", "2025-01-14", "2025-01-15", "2025-01-16", "2025-01-17", "2025-01-20", "2025-01-21", "2025-01-22", "2025-01-23", "2025-01-24", "2025-01-26", "2025-01-27", "2025-02-05", "2025-02-06", "2025-02-07", "2025-02-08", "2025-02-10", "2025-02-11", "2025-02-12", "2025-02-13", "2025-02-14", "2025-02-17", "2025-02-18", "2025-02-19", "2025-02-20", "2025-02-21", "2025-02-24", "2025-02-25", "2025-02-26", "2025-02-27", "2025-02-28", "2025-03-03", "2025-03-04", "2025-03-05", "2025-03-06", "2025-03-07", "2025-03-10", "2025-03-11", "2025-03-12", "2025-03-13", "2025-03-14", "2025-03-17", "2025-03-18", "2025-03-19", "2025-03-20", "2025-03-21", "2025-03-24", "2025-03-25", "2025-03-26", "2025-03-27", "2025-03-28", "2025-03-31", "2025-04-01", "2025-04-02", "2025-04-03", "2025-04-07", "2025-04-08", "2025-04-09", "2025-04-10", "2025-04-11", "2025-04-14", "2025-04-15", "2025-04-16", "2025-04-17", "2025-04-18", "2025-04-21", "2025-04-22", "2025-04-23", "2025-04-24", "2025-04-25", "2025-04-27", "2025-04-28", "2025-04-29", "2025-04-30", "2025-05-06", "2025-05-07", "2025-05-08", "2025-05-09", "2025-05-12", "2025-05-13", "2025-05-14", "2025-05-15", "2025-05-16", "2025-05-19", "2025-05-20", "2025-05-21", "2025-05-22", "2025-05-23", "2025-05-26", "2025-05-27", "2025-05-28", "2025-05-29", "2025-05-30", "2025-06-03", "2025-06-04", "2025-06-05", "2025-06-06", "2025-06-09", "2025-06-10", "2025-06-11", "2025-06-12", "2025-06-13", "2025-06-16", "2025-06-17", "2025-06-18", "2025-06-19", "2025-06-20", "2025-06-23", "2025-06-24", "2025-06-25", "2025-06-26", "2025-06-27", "2025-06-30", "2025-07-01", "2025-07-02", "2025-07-03", "2025-07-04", "2025-07-07", "2025-07-08", "2025-07-09", "2025-07-10", "2025-07-11", "2025-07-14", "2025-07-15", "2025-07-16", "2025-07-17", "2025-07-18", "2025-07-21", "2025-07-22", "2025-07-23", "2025-07-24", "2025-07-25", "2025-07-28", "2025-07-29", "2025-07-30", "2025-07-31", "2025-08-01", "2025-08-04", "2025-08-05", "2025-08-06", "2025-08-07", "2025-08-08", "2025-08-11", "2025-08-12", "2025-08-13", "2025-08-14", "2025-08-15", "2025-08-18", "2025-08-19", "2025-08-20", "2025-08-21", "2025-08-22", "2025-08-25", "2025-08-26", "2025-08-27", "2025-08-28", "2025-08-29", "2025-09-01", "2025-09-02", "2025-09-03", "2025-09-04", "2025-09-05", "2025-09-08", "2025-09-09", "2025-09-10", "2025-09-11", "2025-09-12", "2025-09-15", "2025-09-16", "2025-09-17", "2025-09-18", "2025-09-19", "2025-09-22", "2025-09-23", "2025-09-24", "2025-09-25", "2025-09-26", "2025-09-28", "2025-09-29", "2025-09-30", "2025-10-09", "2025-10-10", "2025-10-11", "2025-10-13", "2025-10-14", "2025-10-15", "2025-10-16", "2025-10-17", "2025-10-20", "2025-10-21", "2025-10-22", "2025-10-23", "2025-10-24", "2025-10-27", "2025-10-28", "2025-10-29", "2025-10-30", "2025-10-31", "2025-11-03", "2025-11-04", "2025-11-05", "2025-11-06", "2025-11-07", "2025-11-10", "2025-11-11", "2025-11-12", "2025-11-13", "2025-11-14", "2025-11-17", "2025-11-18", "2025-11-19", "2025-11-20", "2025-11-21", "2025-11-24", "2025-11-25", "2025-11-26", "2025-11-27", "2025-11-28", "2025-12-01", "2025-12-02", "2025-12-03", "2025-12-04", "2025-12-05", "2025-12-08", "2025-12-09", "2025-12-10", "2025-12-11", "2025-12-12", "2025-12-15", "2025-12-16", "2025-12-17", "2025-12-18", "2025-12-19", "2025-12-22", "2025-12-23", "2025-12-24", "2025-12-25", "2025-12-26", "2025-12-29", "2025-12-30", "2025-12-31", "2026-01-04", "2026-01-05", "2026-01-06", "2026-01-07", "2026-01-08", "2026-01-09", "2026-01-12", "2026-01-13", "2026-01-14", "2026-01-15", "2026-01-16", "2026-01-19", "2026-01-20", "2026-01-21", "2026-01-22", "2026-01-23", "2026-01-26", "2026-01-27", "2026-01-28", "2026-01-29", "2026-01-30", "2026-02-02", "2026-02-03", "2026-02-04", "2026-02-05", "2026-02-06", "2026-02-09", "2026-02-10", "2026-02-11", "2026-02-12", "2026-02-13", "2026-02-14", "2026-02-24", "2026-02-25", "2026-02-26", "2026-02-27", "2026-02-28", "2026-03-02", "2026-03-03", "2026-03-04", "2026-03-05", "2026-03-06", "2026-03-09", "2026-03-10", "2026-03-11", "2026-03-12", "2026-03-13", "2026-03-16", "2026-03-17", "2026-03-18", "2026-03-19", "2026-03-20", "2026-03-23", "2026-03-24", "2026-03-25", "2026-03-26", "2026-03-27", "2026-03-30", "2026-03-31", "2026-04-01", "2026-04-02", "2026-04-03", "2026-04-07", "2026-04-08", "2026-04-09", "2026-04-10", "2026-04-13", "2026-04-14", "2026-04-15", "2026-04-16", "2026-04-17", "2026-04-20", "2026-04-21", "2026-04-22", "2026-04-23", "2026-04-24", "2026-04-27", "2026-04-28", "2026-04-29", "2026-04-30", "2026-05-06", "2026-05-07", "2026-05-08", "2026-05-09", "2026-05-11", "2026-05-12", "2026-05-13", "2026-05-14", "2026-05-15", "2026-05-18", "2026-05-19", "2026-05-20", "2026-05-21", "2026-05-22", "2026-05-25", "2026-05-26", "2026-05-27", "2026-05-28", "2026-05-29", "2026-06-01", "2026-06-02", "2026-06-03", "2026-06-04", "2026-06-05"];
+var CURRENT_DATE="2026-06-05";
+var CHART_CONFIG=[{"id":"chart_7","xMax":10,"yLabel":"骑乘收益 (BP)","datasets":[{"label":"F01","curveKey":"一线地区_一般债_2025年8月7日前","color":"#eab308","dashed":false,"width":2},{"label":"S01","curveKey":"二线地区_一般债_2025年8月7日前","color":"#059669","dashed":false,"width":2},{"label":"T01","curveKey":"三线地区_一般债_2025年8月7日前","color":"#4b5563","dashed":false,"width":2}]},{"id":"chart_8","xMax":30,"yLabel":"骑乘收益 (BP)","datasets":[{"label":"F02","curveKey":"一线地区_专项债_2025年8月7日前","color":"#eab308","dashed":true,"width":2},{"label":"S02","curveKey":"二线地区_专项债_2025年8月7日前","color":"#059669","dashed":true,"width":2},{"label":"T02","curveKey":"三线地区_专项债_2025年8月7日前","color":"#4b5563","dashed":true,"width":2}]},{"id":"chart_9","xMax":10,"yLabel":"骑乘收益 (BP)","datasets":[{"label":"NF01","curveKey":"一线地区_一般债_2025年8月7日后","color":"#eab308","dashed":false,"width":2},{"label":"NS01","curveKey":"二线地区_一般债_2025年8月7日后","color":"#059669","dashed":false,"width":2},{"label":"NT01","curveKey":"三线地区_一般债_2025年8月7日后","color":"#4b5563","dashed":false,"width":2}]},{"id":"chart_10","xMax":30,"yLabel":"骑乘收益 (BP)","datasets":[{"label":"NF02","curveKey":"一线地区_专项债_2025年8月7日后","color":"#eab308","dashed":true,"width":2},{"label":"NS02","curveKey":"二线地区_专项债_2025年8月7日后","color":"#059669","dashed":true,"width":2},{"label":"NT02","curveKey":"三线地区_专项债_2025年8月7日后","color":"#4b5563","dashed":true,"width":2}]}];
+
+var charts={};
+var chartInstances={};
+
+function toggleDs(cid,idx){
+  var c=chartInstances[cid]; if(!c)return;
+  var m=c.getDatasetMeta(idx);
+  m.hidden=m.hidden===null?!m.hidden:!m.hidden;
+  c.update();
+  var items=document.querySelectorAll('#lg_'+cid+' .l-item');
+  if(items[idx]) items[idx].classList.toggle('hidden');
+}
+
+function switchDate(dateVal, isRide){
+  if(!dateVal) return;
+  var el=document.getElementById('dateInput');
+  if(el) el.value=dateVal;
+  var dataBank=ALL_DATES[dateVal];
+  if(!dataBank) return;
+  var curves=dataBank.curves||{};
+  var ride=dataBank.ride||{};
+  destroyAll();
+  CHART_CONFIG.forEach(function(c){
+    var el=document.getElementById(c.id);
+    if(!el) return;
+    var ctx=el.getContext('2d');
+    var datasets=c.datasets.map(function(ds){
+      var data=isRide?(ride[ds.curveKey]||[]):(curves[ds.curveKey]||[]);
+      return {
+        label:ds.label,
+        data:data,
+        borderColor:ds.color,
+        backgroundColor:'transparent',
+        borderWidth:ds.width||(ds.dashed?2:2.5),
+        borderDash:ds.dashed?[6,4]:undefined,
+        pointRadius:0,
+        pointHoverRadius:4,
+        tension:isRide?0.3:0.1,
+        fill:false
+      };
+    });
+    var yCfg={
+      type:'linear', position:'left',
+      title:{display:true,text:c.yLabel,font:{size:12,weight:'600'}},
+      ticks:{font:{size:11}},
+      grid:{color:'rgba(0,0,0,0.05)'}
+    };
+    if(isRide){
+      var allY=[];
+      datasets.forEach(function(d){ d.data.forEach(function(p){ if(p.y!==null && !isNaN(p.y)) allY.push(p.y); }); });
+      if(allY.length>0){
+        allY.sort(function(a,b){return a-b;});
+        var p5=allY[Math.floor(allY.length*0.05)];
+        var p95=allY[Math.floor(allY.length*0.95)];
+        var absMax=Math.max(Math.abs(p5),Math.abs(p95));
+        var pad=Math.ceil(absMax*0.15);
+        var niceMin=-Math.ceil(absMax);
+        var niceMax=Math.max(pad,Math.ceil(p95+pad));
+        var mag=Math.pow(10,Math.floor(Math.log10(Math.max(1,niceMax))));
+        var r=niceMax/mag;
+        if(r<=1.5) niceMax=Math.ceil(niceMax/mag)*mag;
+        else if(r<=3) niceMax=Math.ceil(niceMax/(2*mag))*2*mag;
+        else if(r<=7) niceMax=Math.ceil(niceMax/(5*mag))*5*mag;
+        else niceMax=Math.ceil(niceMax/10/mag)*10*mag;
+        yCfg.min=niceMin;
+        yCfg.max=niceMax;
+        yCfg.ticks.stepSize=Math.max(1,Math.round(niceMax/5));
+        yCfg.grid={color:function(ctx){
+          if(ctx.tick.value===0) return 'rgba(0,0,0,0.15)';
+          return 'rgba(0,0,0,0.05)';
+        },lineWidth:function(ctx){
+          return ctx.tick.value===0?1.5:0.5;
+        }};
+      }
+    }
+    var opt={
+      responsive:true, maintainAspectRatio:false,
+      interaction:{mode:'index',intersect:false},
+      plugins:{
+        legend:{display:false},
+        tooltip:{
+          callbacks:{
+            label:function(ctx){
+              var v=ctx.parsed.y;
+              if(v===null||isNaN(v)) return ctx.dataset.label+': -';
+              return ctx.dataset.label+': '+v.toFixed(isRide?2:4);
+            }
+          }
+        }
+      },
+      scales:{
+        x:{type:'linear',min:1,max:c.xMax,
+          title:{display:true,text:'剩余期限 (年)',font:{size:12,weight:'600'}},
+          ticks:{stepSize:1,font:{size:11}},
+          grid:{color:'rgba(0,0,0,0.05)'}
+        },
+        y:yCfg
+      }
+    };
+    chartInstances[c.id]=new Chart(ctx,{type:'line',data:{datasets:datasets},options:opt});
+  });
+  var el=document.getElementById('dateUpdated');
+  if(el){
+    var w='';
+    if(dataBank.sample_count) w=' · '+dataBank.sample_count+' 条有效记录';
+    el.textContent='当前数据：'+dateVal+w;
+  }
+}
+
+function destroyAll(){
+  Object.keys(chartInstances).forEach(function(k){ chartInstances[k].destroy(); delete chartInstances[k]; });
+}
+
+function initAll(isRide){
+  var sel=document.getElementById('dateInput');
+  if(sel){
+    sel.addEventListener('change',function(){ switchDate(this.value,isRide); });
+  }
+  for(var i=AVAILABLE_DATES.length-1;i>=0;i--){
+    if(ALL_DATES[AVAILABLE_DATES[i]]){ switchDate(AVAILABLE_DATES[i],isRide); break; }
+  }
+}
+
+initAll(true);
+</script>
+</body>
+</html>
